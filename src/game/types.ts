@@ -9,13 +9,20 @@ export interface SeasonLine {
   apps: number; goals: number; assists: number; cs: number; ratingSum: number;
   /** OVR at the start of the season (filled when the line is created) and at the end (filled when archived). */
   ovr0?: number; ovr?: number;
+  /** Cards this season (5 yellows = 1-match ban). */
+  yellows?: number; reds?: number;
+  /** League starts (apps also counts substitute appearances). */
+  starts?: number;
 }
+export interface Injury { type: string; until: number /* absolute day the player is fit again */ }
 export interface Trophy { season: number; title: string }
 
 export interface Player {
   id: number; name: string; nat: string; age: number; pos: Pos; role: string;
   attrs: Attrs; ovr: number; pot: number; xp: number;
   clubId: number | null; wage: number; contractEnd: number; value: number; num: number;
+  /** Match ratings from the last five appearances, newest last. */
+  form: number[]; injury: Injury | null; /** League matches still to serve. */ ban: number;
   skin: number; hair: number;
   cur: SeasonLine; history: SeasonLine[]; trophies: Trophy[];
   retired?: boolean;
@@ -35,7 +42,13 @@ export interface Club {
   rep: number; appeal: number; titles: number; expect: number;
   budget: number; wageBudget: number; managerId: number | null;
   lineup: Lineup | null; trophies: Trophy[];
+  /** User club only: let the coach pick the team before every match. */
+  autoPick: boolean;
+  /** User club only: the user changed the lineup for the next match. */
+  userEdited: boolean;
+  plan: CoachPlan | null;
 }
+export interface CoachPlan { vs: number; formation: string; notes: string[]; missing: string[] }
 export interface League { id: number; name: string; country: string; nat: string; clubIds: number[] }
 
 export interface GoalEvent { min: number; home: boolean; scorer: number | null; assist: number | null }

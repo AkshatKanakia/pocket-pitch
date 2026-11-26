@@ -42,6 +42,13 @@ export function makeName(r: Rng, nat: string): string {
   const pool = NAMES[nat] ?? NAMES.ENG;
   return `${r.pick(pool.first)} ${r.pick(pool.last)}`;
 }
+/** A name not already used in `taken` (squads shouldn't have two players with the same name). */
+function uniqueName(r: Rng, nat: string, taken: Set<string>): string {
+  let n = makeName(r, nat);
+  for (let i = 0; i < 12 && taken.has(n); i++) n = makeName(r, nat);
+  taken.add(n);
+  return n;
+}
 const pickNat = (r: Rng, home: string) => (r.chance(0.62) ? home : r.pick(FOREIGN));
 export const clubLevel = (rep: number) => 46 + rep * 0.42;
 export const preferredYears = (age: number) => (age <= 23 ? 5 : age <= 28 ? 4 : age <= 31 ? 3 : age <= 33 ? 2 : 1);
@@ -77,6 +84,7 @@ export function makePlayer(w: World, r: Rng, nat: string, pos: Pos, age: number,
     id, name: makeName(r, nat), nat, age, pos, role, attrs: a, ovr, pot, xp: 0, clubId, value,
     wage: Math.max(1000, Math.round(calcWage(value) * r.range(0.8, 1.15) / 500) * 500),
     contractEnd: clubId == null ? w.season : w.season + (r.chance(0.12) ? 0 : r.int(1, Math.max(1, Math.min(4, preferredYears(age))))),
+    form: [], injury: null, ban: 0,
     num: 0, skin: r.int(0, 4), hair: r.int(0, 5),
     cur: { season: w.season, clubId, apps: 0, goals: 0, assists: 0, cs: 0, ratingSum: 0, ovr0: ovr }, history: [], trophies: [],
   };
@@ -115,6 +123,7 @@ export function makeFreeAgent(w: World, r: Rng): Player {
 export function makeYouth(w: World, r: Rng, club: Club, pos?: Pos): Player {
   const lg = w.leagues[club.leagueId];
   const p = makePlayer(w, r, r.chance(0.7) ? lg.nat : r.pick(FOREIGN), pos ?? r.pick(SQUAD_TEMPLATE), r.int(17, 19), clubLevel(club.rep) - 11 + r.gauss() * 3, club.id);
+  p.name = uniqueName(r, p.nat, new Set(squadOf(w, club.id).filter(q => q !== p).map(q => q.name)));
   p.pot = clamp(p.ovr + r.int(8, 22), p.ovr, 95);
   p.value = calcValue(p);
   p.wage = Math.max(1000, Math.round(calcWage(p.value) * 0.6 / 500) * 500);
@@ -128,7 +137,7 @@ export const wageHeadroom = (rep: number) => 1.02 + Math.max(0, rep - 60) * 0.00
 export function newWorld(seed: number, startYear = 2026): World {
   const r = new Rng(seed);
   const w: World = {
-    version: 2, seed, season: startYear, day: 0, userClubId: -1, players: {}, managers: {}, clubs: [], leagues: [],
+    version: 3, seed, season: startYear, day: 0, userClubId: -1, players: {}, managers: {}, clubs: [], leagues: [],
     fixtures: [], history: [], news: [], nextId: 1, settings: { halfMinutes: 3, difficulty: 'normal' }, pendingReview: null, talks: {},
   };
   (leagueData as { name: string; country: string; nat: string; clubs: { name: string; short: string; colors: string[]; rep: number; appeal: number }[] }[]).forEach((ld, li) => {
@@ -139,19 +148,22 @@ export function newWorld(seed: number, startYear = 2026): World {
         id, leagueId: li, name: cd.name, short: cd.short, colors: [cd.colors[0], cd.colors[1]], rep: cd.rep, appeal: cd.appeal ?? 60,
         titles: historicTitles(r, cd.rep), expect: 0,
         budget: Math.round(baseBudget(cd.rep) * r.range(0.75, 1.25) / 500_000) * 500_000,
-        wageBudget: 0, managerId: null, lineup: null, trophies: [],
+        wageBudget: 0, managerId: null, lineup: null, trophies: [], autoPick: true, userEdited: false, plan: null,
       };
       w.clubs.push(club); league.clubIds.push(id);
       const level = clubLevel(cd.rep);
       const count: Partial<Record<Pos, number>> = {};
       const squad: Player[] = [];
+      const taken = new Set<string>();
       for (const pos of SQUAD_TEMPLATE) {
         const depth = count[pos] ?? 0; count[pos] = depth + 1;
         const age = r.int(18, 34);
         let target = level + DEPTH_OFFSET[Math.min(depth, 3)] + r.gauss() * 2;
         if (age < 22) target -= (22 - age) * 1.5;
         if (age > 31) target -= (age - 31) * 0.8;
-        squad.push(makePlayer(w, r, pickNat(r, ld.nat), pos, age, target, id));
+        const pl = makePlayer(w, r, pickNat(r, ld.nat), pos, age, target, id);
+        pl.name = taken.has(pl.name) ? uniqueName(r, pl.nat, taken) : (taken.add(pl.name), pl.name);
+        squad.push(pl);
       }
       assignNumbers(squad, r);
       const mgr = makeManager(w, r, pickNat(r, ld.nat), 38 + cd.rep * 0.5 + r.gauss() * 4, id);
@@ -168,7 +180,17 @@ export function newWorld(seed: number, startYear = 2026): World {
 
 /** Brings saves from older versions up to date. */
 export function migrateWorld(w: World): World {
-  if ((w.version ?? 1) >= 2) return w;
+  if ((w.version ?? 1) < 2) migrateToV2(w);
+  if (w.version < 3) {
+    // v1.2: form, injuries, suspensions and coach selection
+    for (const p of Object.values(w.players)) { p.form = p.form ?? []; p.injury = p.injury ?? null; p.ban = p.ban ?? 0; }
+    for (const c of w.clubs) { c.autoPick = c.autoPick ?? true; c.userEdited = c.userEdited ?? false; c.plan = c.plan ?? null; }
+    w.version = 3;
+  }
+  return w;
+}
+
+function migrateToV2(w: World) {
   const r = new Rng(w.seed + 4242);
   const byName = new Map<string, number>();
   for (const ld of leagueData as { clubs: { name: string; appeal: number }[] }[]) for (const c of ld.clubs) byName.set(c.name, c.appeal);
@@ -188,5 +210,4 @@ export function migrateWorld(w: World): World {
   }
   setExpectations(w);
   w.version = 2;
-  return w;
 }

@@ -1,4 +1,5 @@
-import { FORMATIONS, POS_GROUP, Rng, SEASON_LENGTH, baseBudget, calcOvr, calcValue, clamp, expectText, getLineup, keyAttrs, managerOf, money, ordinal, seasonLabel, setExpectations, squadOf, teamStrength } from './core';
+import { FORMATIONS, POS_GROUP, Rng, SEASON_LENGTH, absDay, baseBudget, calcOvr, calcValue, clamp, expectText, getLineup, isAvailable, keyAttrs, managerOf, money, ordinal, seasonLabel, setExpectations, squadOf, teamStrength } from './core';
+import { prepareLineup } from './coach';
 import { FREE_AGENT_TARGET, assignNumbers, makeFreeAgent, makeYouth } from './generate';
 import { addNews, aiDaily, processContracts, roundWage, wageBill } from './transfers';
 import type { Award, BoardReview, Fixture, GoalEvent, LeagueHistory, Lineup, Player, Pos, Standing, World } from './types';
@@ -118,8 +119,45 @@ export function gainXp(w: World, p: Player, amount: number) {
   if (p.ovr >= p.pot) p.xp = 0;
 }
 
-/** Applies a finished match (simulated or played) to the world: result, player stats, ratings, XP, manager record. */
-export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, events: GoalEvent[], r: Rng, perf?: Record<number, number>) {
+// ---------- Injuries & discipline ----------
+const MINOR = ['Hamstring strain', 'Ankle knock', 'Calf strain', 'Dead leg', 'Groin strain', 'Back spasm'];
+const MODERATE = ['Torn hamstring', 'Sprained ankle', 'Knee ligament strain', 'Broken toe', 'Thigh tear'];
+const SERIOUS = ['Broken leg', 'Cruciate ligament injury', 'Torn calf muscle', 'Fractured foot', 'Achilles injury'];
+export const durationText = (days: number) => (days < 14 ? `${days} days` : `${Math.round(days / 7)} weeks`);
+/** Chance of picking up an injury in a match: weaker, older players break down more often. */
+const injuryChance = (p: Player) => 0.034 * (1 + (70 - p.attrs.phy) / 60) * (p.age >= 31 ? 1.3 : 1);
+
+export function injure(w: World, p: Player, r: Rng, where = 'in the match') {
+  const roll = r.next();
+  const [type, days] = roll < 0.55 ? [r.pick(MINOR), r.int(5, 14)] : roll < 0.88 ? [r.pick(MODERATE), r.int(15, 45)] : [r.pick(SERIOUS), r.int(50, 160)];
+  p.injury = { type, until: absDay(w) + days };
+  if (p.clubId === w.userClubId) addNews(w, 'info', `🚑 ${p.name} picked up a ${type.toLowerCase()} ${where} — out for about ${durationText(days)}.`);
+}
+
+export interface CardEvent { id: number; yellows: number; red: boolean }
+function applyCard(w: World, p: Player, yellow: boolean, red: boolean, secondYellow: boolean, r: Rng) {
+  if (red) {
+    p.cur.reds = (p.cur.reds ?? 0) + 1;
+    const n = secondYellow ? 1 : r.int(1, 3);
+    p.ban += n;
+    if (p.clubId === w.userClubId) addNews(w, 'info', `🟥 ${p.name} was sent off and is suspended for ${n} match${n > 1 ? 'es' : ''}.`);
+  } else if (yellow) {
+    p.cur.yellows = (p.cur.yellows ?? 0) + 1;
+    if (p.cur.yellows % 5 === 0) {
+      p.ban += 1;
+      if (p.clubId === w.userClubId) addNews(w, 'info', `🟨 ${p.name} has picked up ${p.cur.yellows} yellow cards and misses the next match.`);
+    }
+  }
+}
+const YELLOW_RATE: Record<Pos, number> = { GK: 0.05, CB: 0.21, LB: 0.19, RB: 0.19, DM: 0.24, CM: 0.16, AM: 0.11, LW: 0.1, RW: 0.1, ST: 0.13 };
+const subFit = (pos: Pos, slot: Pos) => (pos === slot ? 1 : POS_GROUP[pos] === POS_GROUP[slot] ? 0.92 : 0.75);
+
+/**
+ * Applies a finished match (simulated or played) to the world: result, ratings, form, XP, cards, suspensions, injuries,
+ * substitutes (simulated matches only) and the manager's record.
+ */
+export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, events: GoalEvent[], r: Rng,
+  opts: { perf?: Record<number, number>; cards?: CardEvent[]; played?: boolean } = {}) {
   f.played = true; f.hg = hg; f.ag = ag;
   const user = f.home === w.userClubId || f.away === w.userClubId;
   if (user) f.events = events;
@@ -128,19 +166,65 @@ export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, even
     const lu = getLineup(w, club);
     const slots = FORMATIONS[lu.formation] ?? FORMATIONS['4-4-2'];
     const gf = home ? hg : ag, ga = home ? ag : hg;
+    const result = gf > ga ? 0.3 : gf < ga ? -0.3 : 0;
     const m = managerOf(w, club);
     if (m) { if (gf > ga) m.cur.w++; else if (gf < ga) m.cur.l++; else m.cur.d++; }
+    // suspended players have now served this match
+    for (const p of squadOf(w, club.id)) if (p.ban > 0) p.ban--;
+    const ratings = new Map<number, number>();
+    const starterIds = lu.starters.filter(id => w.players[id]);
     lu.starters.forEach((id, i) => {
-      const p = w.players[id]; if (!p) return;
+      const p = w.players[id]; if (!p || !slots[i]) return;
       const goals = events.filter(e => e.scorer === id).length;
       const assists = events.filter(e => e.assist === id).length;
       const grp = POS_GROUP[slots[i].pos];
-      let rt = 6.4 + r.gauss() * 0.45 + goals * 0.9 + assists * 0.5 + (gf > ga ? 0.3 : gf < ga ? -0.3 : 0) + (p.ovr - 75) * 0.015 + (perf?.[id] ?? 0);
+      let rt = 6.4 + r.gauss() * 0.45 + goals * 0.9 + assists * 0.5 + result + (p.ovr - 75) * 0.015 + (opts.perf?.[id] ?? 0);
       if (grp === 'GK' || grp === 'DEF') { rt += ga === 0 ? 0.55 : -0.15 * ga; if (ga === 0) p.cur.cs++; }
       rt = clamp(rt, 4, 10);
-      p.cur.apps++; p.cur.goals += goals; p.cur.assists += assists; p.cur.ratingSum += rt;
-      gainXp(w, p, matchXp(p, rt));
+      p.cur.apps++; p.cur.starts = (p.cur.starts ?? 0) + 1; p.cur.goals += goals; p.cur.assists += assists; p.cur.ratingSum += rt;
+      ratings.set(id, rt);
     });
+    // injuries
+    const injured = starterIds.map(id => w.players[id]).filter(p => r.chance(injuryChance(p)));
+    for (const p of injured) injure(w, p, r);
+    // substitutes: injured players come off first, then up to three tactical changes
+    if (!opts.played) {
+      const bench = lu.bench.map(id => w.players[id]).filter(p => p && isAvailable(w, p));
+      const outs: Player[] = [...injured];
+      const tactical = starterIds.map(id => w.players[id]).filter(p => p.pos !== 'GK' && !outs.includes(p))
+        .sort((a, b) => (ratings.get(a.id) ?? 6) - (ratings.get(b.id) ?? 6));
+      const planned = r.int(1, 3);
+      while (outs.length < planned && tactical.length) outs.push(tactical.shift()!);
+      for (const off of outs.slice(0, 3)) {
+        const offSlot = slots[lu.starters.indexOf(off.id)]?.pos ?? off.pos;
+        const pool = bench.filter(b => (offSlot === 'GK') === (b.pos === 'GK'));
+        if (!pool.length) continue;
+        pool.sort((a, b) => b.ovr * subFit(b.pos, offSlot) - a.ovr * subFit(a.pos, offSlot));
+        const sub = pool[0];
+        bench.splice(bench.indexOf(sub), 1);
+        const rt = clamp(6.3 + r.gauss() * 0.4 + result * 0.5 + (sub.ovr - 75) * 0.01, 5, 8.5);
+        sub.cur.apps++; sub.cur.ratingSum += rt;
+        ratings.set(sub.id, rt);
+      }
+    }
+    // cards
+    if (opts.cards) {
+      for (const c of opts.cards) { const p = w.players[c.id]; if (p && p.clubId === club.id) applyCard(w, p, c.yellows > 0, c.red, c.red && c.yellows >= 2, r); }
+    } else {
+      lu.starters.forEach((id, i) => {
+        const p = w.players[id]; if (!p || !slots[i]) return;
+        const yellow = r.chance(YELLOW_RATE[slots[i].pos]);
+        const second = yellow && r.chance(0.04), straight = !yellow && r.chance(0.005);
+        applyCard(w, p, yellow, second || straight, second, r);
+      });
+    }
+    // form and development (substitutes learn at half speed)
+    for (const [id, rt] of ratings) {
+      const p = w.players[id];
+      p.form = [...(p.form ?? []), Math.round(rt * 10) / 10].slice(-5);
+      gainXp(w, p, matchXp(p, rt) * (starterIds.includes(id) ? 1 : 0.5));
+    }
+    if (club.id === w.userClubId) club.userEdited = false;
   }
 }
 
@@ -155,13 +239,26 @@ export function simDay(w: World) {
   const r = new Rng(w.seed * 13 + w.season * 1000 + w.day * 7 + 1);
   for (const f of w.fixtures) {
     if (f.day !== w.day || f.played) continue;
+    // both coaches study the opponent and pick their team
+    prepareLineup(w, w.clubs[f.home], w.clubs[f.away]);
+    prepareLineup(w, w.clubs[f.away], w.clubs[f.home]);
     const res = simulateScore(w, f, r);
     finalizeMatch(w, f, res.hg, res.ag, res.events, r);
     if (f.home === w.userClubId || f.away === w.userClubId) {
       addNews(w, 'result', `${w.clubs[f.home].name} ${res.hg}–${res.ag} ${w.clubs[f.away].name}`);
     }
   }
-  if (w.day % 7 === 3) for (const p of Object.values(w.players)) if (p.clubId != null && p.age <= 23) gainXp(w, p, trainingXp(p));
+  if (w.day % 7 === 3) {
+    const today = absDay(w);
+    for (const p of Object.values(w.players)) {
+      if (p.clubId == null) continue;
+      if (p.age <= 23) gainXp(w, p, trainingXp(p));
+      if (p.injury && p.injury.until <= today) {
+        if (p.clubId === w.userClubId) addNews(w, 'info', `✅ ${p.name} has recovered from his ${p.injury.type.toLowerCase()} and is available again.`);
+        p.injury = null;
+      } else if (!p.injury && r.chance(0.0015)) injure(w, p, r, 'in training');
+    }
+  }
   aiDaily(w, r);
   w.day++;
   if (w.day >= SEASON_LENGTH) endSeason(w);

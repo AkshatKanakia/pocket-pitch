@@ -1,8 +1,9 @@
 import './style.css';
-import { FORMATIONS, FORMATION_NAMES, POS_GROUP, POS_ORDER, Rng, SEASON_LENGTH, autoLineup, contractText, dateOf, expectText, fmtDate, getLineup, managerOf, money, ordinal, posFit, rng, seasonLabel, squadOf, teamStrength, windowOpen } from './game/core';
+import { FORMATIONS, FORMATION_NAMES, POS_GROUP, POS_ORDER, Rng, SEASON_LENGTH, absDay, autoLineup, availableSquad, formOf, isAvailable, contractText, dateOf, expectText, fmtDate, getLineup, managerOf, money, ordinal, posFit, rng, seasonLabel, squadOf, teamStrength, windowOpen } from './game/core';
 import { migrateWorld, newWorld } from './game/generate';
-import { deleteSave, loadWorld, saveWorld, slotMeta } from './game/save';
-import { avgRating, finalizeMatch, growthRate, leaders, makeFixtures, nextUserFixture, simDay, simulateScore, standings, userFixtureToday } from './game/season';
+import { deleteSave, detectBackend, exportWorld, listSlots, loadWorld, readSaveFile, saveWorld, type Backend, type SlotMeta } from './game/save';
+import { prepareLineup } from './game/coach';
+import { avgRating, durationText, finalizeMatch, growthRate, leaders, makeFixtures, nextUserFixture, simDay, simulateScore, standings, userFixtureToday } from './game/season';
 import {
   REINVEST, acceptManagerOffer, acceptOffer, addNews, bidFee, counterOffer, hireManager, interestCtx, managerCompensation, managerPayoff, maxYears, offerWage,
   playerInterest, releaseCost, releaseManager, releasePlayer, seekManagerOffers, seekOffers, startTalks, wageBill, wageDemand, wageRoom, yearsLeft,
@@ -21,6 +22,7 @@ const S = {
   league: 0, leagueTab: 'table', round: 0, marketTab: 'players', newLeague: 0,
   f: { pos: 'ALL', q: '', sort: 'ovr', free: false, afford: false },
   sel: null as string | null, pendingWorld: null as World | null,
+  metas: [null, null, null] as (SlotMeta | null)[], backend: 'browser' as Backend, importSlot: 0,
   talks: null as Talks | null, offers: {} as Record<string, Offer[]>, lastMatch: null as { fid: number; stats: MatchStats } | null,
 };
 const W = () => S.w!;
@@ -54,6 +56,7 @@ const report = (r: Result) => toast(r.msg, !r.ok);
 function modal(html: string) { $modal.innerHTML = `<div class="modal">${html}</div>`; }
 function closeModal() { $modal.innerHTML = ''; }
 function save() { if (S.w && S.w.userClubId >= 0) saveWorld(S.slot, S.w).catch(() => toast('Could not save the game.', true)); }
+async function refreshSlots() { S.backend = await detectBackend(); S.metas = await listSlots(); if (S.nav.screen === 'title') render(); }
 function go(screen: string, arg?: number, push = true) {
   if (push && S.nav.screen !== screen) S.stack.push(S.nav);
   if (S.stack.length > 30) S.stack.shift();
@@ -75,13 +78,17 @@ function render() {
 }
 
 function titleScreen(): string {
-  const metas = slotMeta();
+  const metas = S.metas;
   return `<div class="title"><div class="logo">POCKET <span>PITCH</span></div>
     <div class="tag">Run a club. Pick the team. Play the match.</div>
     <div class="slots">${metas.map((m, i) => `<div class="panel slot">
       <div class="grow"><b>Save ${i + 1}</b><br><span class="muted">${m ? `${esc(m.club)} · ${m.date}` : 'Empty slot'}</span></div>
       ${m ? `<button class="btn primary" data-a="load" data-id="${i}">Continue</button><button class="btn danger small" data-a="delsave" data-id="${i}">Delete</button>`
-      : `<button class="btn gold" data-a="newgame" data-id="${i}">New career</button>`}</div>`).join('')}</div>
+      : `<button class="btn gold" data-a="newgame" data-id="${i}">New career</button><button class="btn small" data-a="import" data-id="${i}">Import file</button>`}</div>`).join('')}</div>
+    <p class="${S.backend === 'disk' ? 'green' : 'muted'}" style="margin-top:22px">${S.backend === 'disk'
+      ? '💾 Progress is saved to the <code>saves/</code> folder in the game’s project directory, so it survives closing the browser.'
+      : '💾 Progress is saved in this browser. Use <b>Export save</b> in Settings to keep a backup file.'}</p>
+    <input type="file" id="importfile" accept=".json,application/json" class="hidden">
     <p class="muted" style="margin-top:26px">All clubs, players and managers are fictional. Edit <code>src/data/leagues.json</code> to rename them.</p></div>`;
 }
 
@@ -125,12 +132,17 @@ function homeScreen(): string {
   const today = userFixtureToday(w), next = today ?? nextUserFixture(w);
   let card: string;
   if (next) {
+    prepNext(w);
     const h = w.clubs[next.home], a = w.clubs[next.away];
     const hs = teamStrength(w, h, getLineup(w, h)), as = teamStrength(w, a, getLineup(w, a));
+    const plan = c.plan;
+    const out = squadOf(w, c.id).filter(p => !isAvailable(w, p));
     const days = next.day - w.day;
     card = `<h3>${today ? 'Match day!' : 'Next match'} · Matchday ${next.round} · ${fmtDate(w.season, next.day)}</h3>
       <div class="vs"><div class="team">${crest(h, 54)}<br>${h.name}<br><span class="muted">Team rating ${Math.round(hs.ovr)}</span></div><div class="mid">VS</div>
       <div class="team">${crest(a, 54)}<br>${a.name}<br><span class="muted">Team rating ${Math.round(as.ovr)}</span></div></div>
+      ${plan ? `<div class="plan"><b>Coach's plan · ${plan.formation}</b> — ${esc(plan.notes[0] ?? '')} <a href="#" data-a="go" data-s="lineup">See the lineup</a>
+        ${out.length ? `<br><span class="red">Unavailable: ${out.map(p => `${p.name}${statusTag(p)}`).join(', ')}</span>` : ''}</div>` : ''}
       <div class="row" style="justify-content:center">${today
         ? `<button class="btn primary big" data-a="play">▶ Play match</button><button class="btn big" data-a="simmatch">Sim match</button><button class="btn" data-a="go" data-s="lineup">Edit lineup</button>`
         : `<button class="btn primary big" data-a="advance">Advance to match day <span style="font-weight:400">(${days} day${days === 1 ? '' : 's'})</span></button>`}
@@ -165,6 +177,23 @@ function fixtureRow(f: Fixture): string {
     <span class="grow" style="text-align:right">${h.name} ${crest(h, 18)}</span><span style="min-width:54px;text-align:center" class="${f.played ? 'gold' : 'muted'}">${f.played ? `${f.hg} – ${f.ag}` : 'v'}</span><span class="grow">${crest(a, 18)} ${a.name}</span></div>`;
 }
 
+const formBadge = (p: Player) => {
+  if (!p.form?.length) return '<span class="muted">–</span>';
+  const f = formOf(p);
+  return `<span class="formv ${f >= 7.2 ? 'hot' : f >= 6.7 ? 'good' : f >= 6.2 ? 'ok' : 'cold'}" title="Last ${p.form.length} ratings: ${p.form.join(', ')}">${f.toFixed(1)}</span>`;
+};
+function statusTag(p: Player): string {
+  const today = absDay(W());
+  if (p.injury && p.injury.until > today) return ` <span class="st inj" title="${esc(p.injury.type)}">🚑 ${durationText(p.injury.until - today)}</span>`;
+  if (p.ban > 0) return ` <span class="st ban" title="Suspended for ${p.ban} match${p.ban > 1 ? 'es' : ''}">🟥 ${p.ban}</span>`;
+  return '';
+}
+/** Lets both coaches pick their teams for the user's next match, so screens show the real plan. */
+function prepNext(w: World): Fixture | null {
+  const nf = userFixtureToday(w) ?? nextUserFixture(w);
+  if (nf) { prepareLineup(w, w.clubs[nf.home], w.clubs[nf.away]); prepareLineup(w, w.clubs[nf.away], w.clubs[nf.home]); }
+  return nf;
+}
 const interestTag = (i: Interest) => `<span class="int ${i.tone}" title="Interest ${i.total}/100">${i.label}</span>`;
 const gain = (p: Player) => { const g = p.ovr - (p.cur.ovr0 ?? p.ovr); return g > 0 ? ` <span class="green" title="This season">+${g}</span>` : g < 0 ? ` <span class="red" title="This season">${g}</span>` : ''; };
 function contractCell(p: Player): string {
@@ -177,10 +206,10 @@ function playerRows(ps: Player[], mode: 'mine' | 'other' | 'market'): string {
   const w = W();
   const ctx: InterestCtx | null = mode === 'mine' ? null : interestCtx(w, w.userClubId);
   return `<div class="scroll"><table><tr><th>#</th><th>Name</th><th>Pos</th><th class="num">Age</th><th>Nat</th><th>OVR</th><th>POT</th>${mode === 'market' ? '<th>Club</th>' : ''}
-    <th class="num">Value</th><th class="num">Wage</th><th>${mode === 'mine' ? 'Contract' : 'Interest'}</th><th class="num">Apps</th><th class="num">G</th><th class="num">A</th><th class="num">Rat</th></tr>
-    ${ps.map(p => `<tr class="click" data-a="player" data-id="${p.id}"><td class="muted">${p.num || '-'}</td><td><b>${p.name}</b> <span class="muted small">${p.role}</span></td><td>${posTag(p.pos)}</td><td class="num">${p.age}</td><td>${flag(p.nat)}</td><td>${ovr(p.ovr)}${gain(p)}</td><td>${ovr(p.pot)}</td>
+    <th class="num">Value</th><th class="num">Wage</th><th>${mode === 'mine' ? 'Contract' : 'Interest'}</th><th>Form</th><th class="num">Apps</th><th class="num">G</th><th class="num">A</th><th class="num">Rat</th></tr>
+    ${ps.map(p => `<tr class="click" data-a="player" data-id="${p.id}"><td class="muted">${p.num || '-'}</td><td><b>${p.name}</b>${statusTag(p)} <span class="muted small">${p.role}</span></td><td>${posTag(p.pos)}</td><td class="num">${p.age}</td><td>${flag(p.nat)}</td><td>${ovr(p.ovr)}${gain(p)}</td><td>${ovr(p.pot)}</td>
       ${mode === 'market' ? `<td>${p.clubId == null ? '<span class="green">Free agent</span>' : crest(w.clubs[p.clubId], 16) + ' ' + w.clubs[p.clubId].short}</td>` : ''}
-      <td class="num">${money(p.value)}</td><td class="num">${money(p.wage)}</td><td>${ctx ? interestTag(playerInterest(w, p, ctx)) : contractCell(p)}</td>
+      <td class="num">${money(p.value)}</td><td class="num">${money(p.wage)}</td><td>${ctx ? interestTag(playerInterest(w, p, ctx)) : contractCell(p)}</td><td>${formBadge(p)}</td>
       <td class="num">${p.cur.apps}</td><td class="num">${p.cur.goals}</td><td class="num">${p.cur.assists}</td><td class="num">${p.cur.apps ? avgRating(p).toFixed(2) : '-'}</td></tr>`).join('')}</table></div>`;
 }
 
@@ -198,26 +227,38 @@ function squadScreen(clubId: number): string {
 }
 
 function lineupScreen(): string {
-  const w = W(), c = me(), lu = getLineup(w, c), slots = FORMATIONS[lu.formation], sq = squadOf(w, c.id);
+  const w = W(), c = me();
+  const nf = prepNext(w);
+  const opp = nf ? w.clubs[nf.home === c.id ? nf.away : nf.home] : null;
+  const lu = getLineup(w, c), slots = FORMATIONS[lu.formation], sq = squadOf(w, c.id);
   const inXI = new Set(lu.starters), onBench = new Set(lu.bench);
-  const res = sq.filter(p => !inXI.has(p.id) && !onBench.has(p.id));
+  const res = sq.filter(p => !inXI.has(p.id) && !onBench.has(p.id) && isAvailable(w, p));
+  const out = sq.filter(p => !isAvailable(w, p));
   const st = teamStrength(w, c, lu), m = managerOf(w, c);
-  const li = (p: Player, tok: string) => `<div class="li ${S.sel === tok ? 'sel' : ''}" data-a="pickslot" data-t="${tok}">${posTag(p.pos)} ${ovr(p.ovr)} <span class="grow">${p.name}</span><span class="muted">${p.age}y</span></div>`;
+  const li = (p: Player, tok: string) => `<div class="li ${S.sel === tok ? 'sel' : ''}" data-a="pickslot" data-t="${tok}">${posTag(p.pos)} ${ovr(p.ovr)} <span class="grow">${p.name}</span>${formBadge(p)}<span class="muted">${p.age}y</span></div>`;
+  const plan = c.plan;
   return `<div class="grid2"><div>
-    <div class="panel"><div class="row"><h3 class="grow" style="margin:0">Starting XI</h3>
+    <div class="panel"><div class="row"><h3 class="grow" style="margin:0">Starting XI${opp ? ` <span class="muted" style="font-size:14px">vs ${opp.name}</span>` : ''}</h3>
       <select data-c="formation">${FORMATION_NAMES.map(f => `<option ${f === lu.formation ? 'selected' : ''}>${f}</option>`).join('')}</select>
-      <button class="btn small gold" data-a="autolineup">Manager's pick</button></div>
-      <p class="muted" style="margin:8px 0">Click a player, then click another to swap them. ${m ? `${m.name} prefers a ${m.formation}.` : ''}</p>
+      <button class="btn small gold" data-a="autolineup">Coach's pick</button></div>
+      <label class="row" style="margin:10px 0 4px;gap:8px"><input type="checkbox" data-c="autopick" ${c.autoPick ? 'checked' : ''}> Let the coach pick the team before every match</label>
+      <p class="muted" style="margin:0 0 8px">Click a player, then another to swap them. ${c.autoPick ? 'Your changes apply to the next match only; after that the coach picks again.' : 'Coach selection is off: your lineup is kept from match to match (unavailable players are replaced automatically).'}</p>
       <div class="pitch">${lu.starters.map((id, i) => {
-        const p = w.players[id], s = slots[i]; if (!p) return '';
+        const p = w.players[id], s = slots[i]; if (!p || !s) return '';
         const fit = posFit(p.pos, s.pos); const tok = 's:' + i;
         return `<div class="chip ${S.sel === tok ? 'sel' : ''} ${fit < 0.85 ? 'bad' : ''}" style="left:${9 + s.x * 84}%;top:${8 + s.y * 84}%" data-a="pickslot" data-t="${tok}">
           <div class="dot" style="background:${p.pos === 'GK' && s.pos === 'GK' ? '#f59e0b' : c.colors[0]};color:${p.pos === 'GK' && s.pos === 'GK' ? '#05081c' : textOn(c.colors[0])}">${Math.round(p.ovr * fit)}</div><div class="nm"><b>${s.pos}</b> ${p.name.split(' ').slice(-1)[0]}</div></div>`;
       }).join('')}</div>
       <div class="kv" style="margin-top:12px"><div><small>Attack</small><b>${Math.round(st.att)}</b></div><div><small>Midfield</small><b>${Math.round(st.mid)}</b></div><div><small>Defence</small><b>${Math.round(st.def)}</b></div><div><small>Team rating</small><b>${Math.round(st.ovr)}</b></div></div></div>
+    ${plan ? `<div class="panel"><h3>${c.autoPick && !c.userEdited ? `${m ? esc(m.name) : 'The coach'}'s plan` : 'Team selection'}${opp ? ` vs ${opp.name}` : ''}</h3>
+      <ul class="notes">${plan.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+      ${plan.missing.length ? `<p class="red" style="margin:6px 0 0">Missing from his best XI: ${plan.missing.map(esc).join(', ')}</p>` : ''}
+      <p class="muted" style="margin:8px 0 0">The coach weighs form (last 5 ratings), the opponent's attack and defence, their pace and physicality, and ${m ? `his own ${m.style} style` : 'his style'} when he picks the team.</p></div>` : ''}
     </div><div>
     <div class="panel"><h3>Bench</h3>${lu.bench.map((id, i) => (w.players[id] ? li(w.players[id], 'b:' + i) : '')).join('')}</div>
-    <div class="panel"><h3>Reserves</h3>${res.map(p => li(p, 'r:' + p.id)).join('') || '<span class="muted">None</span>'}</div></div></div>`;
+    <div class="panel"><h3>Reserves</h3>${res.map(p => li(p, 'r:' + p.id)).join('') || '<span class="muted">None</span>'}</div>
+    ${out.length ? `<div class="panel"><h3>Unavailable</h3>${out.map(p => `<div class="li" style="cursor:default;opacity:.75">${posTag(p.pos)} ${ovr(p.ovr)} <span class="grow">${p.name}</span>${statusTag(p)}</div>`).join('')}</div>` : ''}
+    </div></div>`;
 }
 
 function interestPanel(i: Interest): string {
@@ -284,7 +325,11 @@ function playerScreen(id: number): string {
   return `<div class="panel"><div class="row"><div class="shirt" style="background:${c ? c.colors[0] : '#55608f'};color:${c ? textOn(c.colors[0]) : '#fff'}">${p.num || '–'}</div>
       <div class="grow"><h2 style="margin:0">${p.name}</h2>${posTag(p.pos)} <span class="gold">${p.role}</span> ${flag(p.nat)} <span class="muted">· Age ${p.age} ·</span> ${clubLink(p.clubId)}</div>
       <div style="text-align:center"><small class="muted">OVR</small><br>${ovr(p.ovr)}</div><div style="text-align:center"><small class="muted">POT</small><br>${ovr(p.pot)}</div></div>
-    <div class="row" style="margin-top:12px">${actions}</div></div>
+    <div class="row" style="margin-top:12px">${actions}</div>
+    <div class="row" style="margin-top:12px;gap:16px">${statusTag(p) ? `<span><b>Status:</b>${statusTag(p)} ${p.injury && p.injury.until > absDay(w) ? esc(p.injury.type) : p.ban > 0 ? 'Suspended' : ''}</span>` : '<span><b>Status:</b> <span class="green">Available</span></span>'}
+      <span><b>Form:</b> ${formBadge(p)} ${p.form?.length ? `<span class="muted">(${p.form.join(' · ')})</span>` : ''}</span>
+      <span><b>Cards:</b> 🟨 ${p.cur.yellows ?? 0} 🟥 ${p.cur.reds ?? 0} <span class="muted">(5 yellows = 1-match ban)</span></span>
+      <span><b>Starts:</b> ${p.cur.starts ?? 0} of ${p.cur.apps} apps</span></div></div>
     <div class="grid2"><div>
       <div class="panel"><h3>Attributes</h3>${names.filter(([k]) => (p.pos === 'GK') === (k === 'gk') || k === 'phy' || k === 'pas' || p.pos !== 'GK').map(([k, n]) => `<div class="attr"><span>${n}</span><div class="bar"><i style="width:${p.attrs[k]}%;background:${p.attrs[k] >= 80 ? 'var(--gold)' : p.attrs[k] >= 65 ? 'var(--green)' : p.attrs[k] >= 45 ? 'var(--blue)' : 'var(--red)'}"></i></div><b>${p.attrs[k]}</b></div>`).join('')}</div>
       <div class="panel"><h3>Development</h3>
@@ -395,7 +440,8 @@ function settingsScreen(): string {
       <p><b>With the ball:</b> Pass <kbd>J</kbd>/<kbd>Z</kbd> (towards the direction you hold) · Shoot <kbd>K</kbd>/<kbd>X</kbd>/<kbd>Space</kbd> — hold for power, hold up/down to aim for a corner. Far from goal it plays a long ball instead.</p>
       <p><b>Without the ball:</b> Switch player <kbd>J</kbd>/<kbd>Z</kbd> · Tackle <kbd>K</kbd>/<kbd>X</kbd>/<kbd>Space</kbd> — close to the carrier it's a standing tackle, further away a slide. Tackling from behind often gives away a foul. Pause <kbd>Esc</kbd>.</p>
       <p class="muted">Attributes matter: Pace sets top speed and acceleration, Dribbling keeps the ball close and beats tackles, Passing sets accuracy and pace of passes, Shooting sets accuracy and power, Defending wins tackles and interceptions, Physical wins headers and shoulder-to-shoulder duels.</p></div>
-    <div class="panel"><h3>Game</h3><p class="muted">The game saves automatically to slot ${S.slot + 1} after every match and transfer.</p><div class="row"><button class="btn primary" data-a="savenow">Save now</button><button class="btn" data-a="quit">Save & quit to title</button></div></div>`;
+    <div class="panel"><h3>Game</h3><p class="muted">The game saves automatically to slot ${S.slot + 1} after every match and transfer.</p><div class="row"><button class="btn primary" data-a="savenow">Save now</button><button class="btn" data-a="export">Export save file</button><button class="btn" data-a="quit">Save & quit to title</button></div>
+      <p class="muted" style="margin:10px 0 0">${S.backend === 'disk' ? 'Saves are written to the <code>saves/</code> folder in the project.' : 'Saves are kept in this browser only.'} An exported file can be loaded with <b>Import file</b> on the title screen, on any computer.</p></div>`;
 }
 
 // ---------- modals ----------
@@ -477,6 +523,7 @@ function matchTeam(c: Club, human: boolean): MatchTeam {
 function playMatch() {
   const w = W(), f = userFixtureToday(w); if (!f) return;
   const watch = location.search.includes('watch');
+  prepNext(w);
   $app.classList.add('hidden');
   launchMatch({
     home: matchTeam(w.clubs[f.home], !watch && f.home === w.userClubId), away: matchTeam(w.clubs[f.away], !watch && f.away === w.userClubId),
@@ -485,7 +532,7 @@ function playMatch() {
       $match.classList.add('hidden'); $app.classList.remove('hidden');
       let { hg, ag } = r; const events = r.events.slice();
       if (!r.finished) { const rest = simulateScore(w, f, rng, r.minute); hg += rest.hg; ag += rest.ag; events.push(...rest.events); }
-      finalizeMatch(w, f, hg, ag, events, rng, r.perf);
+      finalizeMatch(w, f, hg, ag, events, rng, { perf: r.perf, cards: r.cards, played: true });
       S.lastMatch = r.finished ? { fid: f.id, stats: r.stats } : null;
       addNews(w, 'result', `${w.clubs[f.home].name} ${hg}–${ag} ${w.clubs[f.away].name}`);
       simDay(w); save(); go('home', undefined, false); resultModal(f);
@@ -498,7 +545,7 @@ type D = DOMStringMap;
 const A: Record<string, (d: D) => void | Promise<void>> = {
   go: d => { S.stack = []; go(d.s!); },
   back: () => { const p = S.stack.pop(); if (p) go(p.screen, p.arg, false); },
-  title: () => { S.w = null; S.stack = []; go('title', undefined, false); },
+  title: () => { S.w = null; S.stack = []; go('title', undefined, false); void refreshSlots(); },
   close: closeModal,
   newgame: d => { S.slot = +d.id!; S.pendingWorld = newWorld((Date.now() % 2147483647) | 0); S.newLeague = 0; go('new', undefined, false); },
   newleague: d => { S.newLeague = +d.id!; render(); },
@@ -513,7 +560,9 @@ const A: Record<string, (d: D) => void | Promise<void>> = {
     catch { toast('Could not load the save.', true); }
   },
   delsave: d => confirmModal(`Delete save ${+d.id! + 1}? This cannot be undone.`, 'delsave2', +d.id!),
-  delsave2: async d => { await deleteSave(+d.id!); closeModal(); render(); },
+  delsave2: async d => { await deleteSave(+d.id!); closeModal(); await refreshSlots(); },
+  import: d => { S.importSlot = +d.id!; (document.getElementById('importfile') as HTMLInputElement | null)?.click(); },
+  export: () => { exportWorld(W()); toast('Save file downloaded.'); },
   club: d => go(+d.id! === W().userClubId ? 'squad' : 'club', +d.id!),
   player: d => go('player', +d.id!),
   manager: d => go('manager', +d.id!),
@@ -541,7 +590,7 @@ const A: Record<string, (d: D) => void | Promise<void>> = {
   },
   closereview: () => { W().pendingReview = null; closeModal(); save(); render(); },
   // lineup
-  autolineup: () => { const c = me(); c.lineup = null; getLineup(W(), c); c.lineup = autoLineup(squadOf(W(), c.id), managerOf(W(), c)?.formation ?? '4-4-2'); S.sel = null; save(); render(); },
+  autolineup: () => { const c = me(); c.userEdited = false; if (!c.autoPick) c.autoPick = true; prepNext(W()); S.sel = null; save(); render(); toast("The coach has picked the team for the next match."); },
   pickslot: d => {
     const tok = d.t!;
     if (!S.sel) { S.sel = tok; return render(); }
@@ -551,6 +600,7 @@ const A: Record<string, (d: D) => void | Promise<void>> = {
     const write = (t: string, id: number) => { const [k, v] = t.split(':'); if (k === 's') lu.starters[+v] = id; else if (k === 'b') lu.bench[+v] = id; };
     const a = read(S.sel), b = read(tok);
     write(S.sel, b); write(tok, a);
+    me().userEdited = true;
     S.sel = null; save(); render();
   },
   // transfers
@@ -623,7 +673,8 @@ function onInput(e: Event) {
   const el = e.target as HTMLInputElement | HTMLSelectElement; const c = el.dataset?.c; if (!c || !S.w) return;
   const w = W();
   if (c === 'tyears' && S.talks) { S.talks.years = +el.value; const wage = +(document.getElementById('twage') as HTMLInputElement)?.value || undefined; return talksModal(wage); }
-  if (c === 'formation') { const cl = me(); cl.lineup = autoLineup(squadOf(w, cl.id), el.value); S.sel = null; save(); return render(); }
+  if (c === 'formation') { const cl = me(); cl.lineup = autoLineup(availableSquad(w, cl.id), el.value); cl.userEdited = true; S.sel = null; save(); return render(); }
+  if (c === 'autopick') { const cl = me(); cl.autoPick = (el as HTMLInputElement).checked; cl.userEdited = false; prepNext(w); save(); return render(); }
   if (c === 'half') { w.settings.halfMinutes = +el.value; return save(); }
   if (c === 'diff') { w.settings.difficulty = el.value as Difficulty; return save(); }
   if (c === 'q') S.f.q = el.value;
@@ -637,4 +688,16 @@ document.addEventListener('input', onInput);
 
 // expose a few things for debugging in the console
 Object.assign(window as unknown as Record<string, unknown>, { __pp: S, __ppRng: Rng });
+document.addEventListener('change', async e => {
+  const el = e.target as HTMLInputElement;
+  if (el.id !== 'importfile' || !el.files?.length) return;
+  try {
+    const w = migrateWorld(await readSaveFile(el.files[0]));
+    await saveWorld(S.importSlot, w);
+    toast(`Imported ${w.clubs[w.userClubId].name} into save ${S.importSlot + 1}.`);
+    await refreshSlots();
+  } catch (err) { toast(err instanceof Error ? err.message : 'Could not import that file.', true); }
+  el.value = '';
+});
 render();
+void refreshSlots();

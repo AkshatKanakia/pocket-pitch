@@ -2,6 +2,32 @@
 
 All notable changes to **Pocket Pitch**, grouped by version. Newest first.
 
+## v1.2 — Squad depth & saves that stick
+
+Feedback: progress was lost between sessions, and when simulating a season the same eleven players started every game.
+
+### Saving
+- **Saves are written to disk.** While the game runs through `npm run dev` / `npm run preview`, a small endpoint in the Vite server stores each career as JSON in the project's `saves/` folder (git-ignored), so progress survives closing the browser or clearing site data. A browser copy (IndexedDB) is kept as a backup.
+- **Export / import:** download a career as a `.json` file from Settings and load it into any empty slot from the title screen — this also keeps progress safe on static hosting such as GitHub Pages, where there is no server.
+- Save files are migrated automatically from older versions.
+
+### Smarter coach
+- Before every match the coach scouts the opponent and picks the team: their attack against our defence, our attack against theirs, the pace of their forwards and how physical they are.
+- He can switch formation — a more defensive shape against a dangerous attack, a more attacking one against a weak defence — and better-rated managers adapt more readily. Formation shape now affects the simulated result.
+- Player choice weighs **form** (average rating over the last five games) as well as overall rating, matchups (quick defenders against fast forwards, strong players against physical sides) and the manager's own style (possession sides favour good passers at the back; counter-attacking sides favour pace up front).
+- The coach explains his choices on the Home and Lineup screens ("Switches to a 5-3-2…", "X starts ahead of Y: in better form…") and lists who is missing.
+- **Coach selection toggle:** let the coach pick before every match (default) — any change you make applies to the next match only — or turn it off to keep your own lineup.
+
+### Squad rotation
+- **Form:** every player tracks his last five ratings; in-form players play slightly above their rating in simulated matches and are more likely to be picked.
+- **Injuries:** players can be injured in matches or training — minor knocks (days), moderate injuries (weeks) or serious ones (months). Older and less physical players get hurt more often. Clubs average around a dozen injuries a season.
+- **Suspensions:** five yellow cards earn a one-match ban; a red card earns one to three matches (one for a second yellow). Cards from matches you play count too.
+- **Substitutes:** simulated matches use up to three substitutes (injured players first), so bench players get appearances, ratings and XP.
+- Injured and suspended players are marked across the squad, lineup and profile screens and are left out of the lineup automatically.
+
+### Fixes
+- Generated squads no longer contain two players with the same name.
+
 ## v1.1 — Realism pass
 
 Feedback from the first playtest: tackling felt automatic, stats didn't feel different, set pieces were crowded, players never improved and the transfer market was too easy.

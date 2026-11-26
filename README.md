@@ -13,12 +13,22 @@ Inspired by the arcade sports-management genre (games like Hoop Land), reimagine
 
 **In the office**
 - 96 clubs across five leagues, each with a generated crest, squad and manager.
+- A coach who scouts every opponent and picks the team on form, matchups and his own style — and explains why.
+- Form, injuries, suspensions and substitutes, so squad depth matters over a season.
 - Transfer market with two-stage negotiation (fee with the club, wages and contract length with the player) and a player-interest system.
 - Board-set budgets that depend on results, contracts, release pay-offs and wage budgets.
 - XP-based player progression, ageing, retirement and academy graduates.
 - League tables, stat leaders, fixtures, end-of-season awards, trophy cabinets and career histories for every player and manager.
 
-See **[CHANGELOG.md](CHANGELOG.md)** for the version-by-version history of the project.
+## Version history
+
+| Version | Focus |
+|---|---|
+| **v1.2** | Saves to disk and save export/import; a coach who adapts to each opponent; form, injuries, suspensions and substitutes |
+| **v1.1** | Realism pass: attributes that matter, visible tackling and physical duels, set-piece space, tougher finances, transfer and wage negotiation, contracts, XP progression |
+| **v1.0** | First playable version: 11v11 arcade match, five leagues, transfer market, lineups, season simulation, awards and saves |
+
+The full list of changes in each version is in **[CHANGELOG.md](CHANGELOG.md)**.
 
 ## Getting started
 
@@ -37,6 +47,13 @@ Then open http://localhost:5173.
 | `npm run build` | Type-check and build a static site into `dist/` |
 | `npm run preview` | Serve the production build locally |
 
+## Saving your progress
+
+The game autosaves after every match and transfer, into one of three career slots.
+
+- **Running locally** (`npm run dev` or `npm run preview`): saves are written as JSON files to the `saves/` folder in the project, so they survive closing the browser. The folder is git-ignored, so your careers never end up in the repository.
+- **Static hosting** (for example GitHub Pages): there is no server, so saves live in the browser. Use **Settings → Export save file** to keep a backup and **Import file** on the title screen to load it again — on any computer.
+
 ## Controls
 
 | Action | Keys |
@@ -52,15 +69,20 @@ Then open http://localhost:5173.
 ```
 src/
   data/        league and club data, name pools (edit these to rename anything)
-  game/        game logic: world generation, season sim, transfers, saves
+  game/        game logic: world generation, coach AI, season sim, transfers, saves
   match/       the playable match (Phaser scene)
   main.ts      management screens and app flow
   style.css    UI styling
+vite.config.ts dev-server plugin that stores saves in saves/
 ```
+
+## Publishing a playable version
+
+`npm run build` produces a static site in `dist/` with relative asset paths, so it can be hosted on GitHub Pages, Netlify or itch.io. On static hosting the game saves in the browser (see above).
 
 ## Roadmap
 
-Planned for later versions: offside rule, live substitutions, domestic cups and a European competition, training, youth academy management, morale and fatigue, promotion and relegation, and more game modes.
+Planned for later versions: offside rule, live substitutions during played matches, domestic cups and a European competition, morale and fatigue, training, youth academy management, promotion and relegation, and more game modes.
 
 ## Disclaimer
 

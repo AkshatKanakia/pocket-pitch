@@ -5,7 +5,7 @@ import type { Attrs, Difficulty, GoalEvent, Pos, Style } from '../game/types';
 export interface MatchPlayer { id: number; name: string; num: number; pos: Pos; attrs: Attrs; skin: number; hair: number }
 export interface MatchTeam { name: string; short: string; colors: [string, string]; formation: string; style: Style; human: boolean; players: MatchPlayer[] }
 export interface MatchStats { poss: number[]; shots: number[]; onTarget: number[]; passes: number[]; comp: number[]; tackles: number[]; inter: number[]; fouls: number[]; corners: number[] }
-export interface MatchResult { hg: number; ag: number; events: GoalEvent[]; minute: number; finished: boolean; perf: Record<number, number>; stats: MatchStats }
+export interface MatchResult { hg: number; ag: number; events: GoalEvent[]; minute: number; finished: boolean; perf: Record<number, number>; stats: MatchStats; cards: { id: number; yellows: number; red: boolean }[] }
 export interface MatchSetup { home: MatchTeam; away: MatchTeam; halfSeconds: number; difficulty: Difficulty; onEnd: (r: MatchResult) => void }
 
 // Pitch geometry in metres
@@ -221,7 +221,8 @@ export class MatchScene extends Phaser.Scene {
     return out;
   }
   private finish(finished: boolean) {
-    const res: MatchResult = { hg: this.teams[0].score, ag: this.teams[1].score, events: this.goals, minute: finished ? 90 : this.minute(), finished, perf: this.perf(), stats: this.stats };
+    const res: MatchResult = { hg: this.teams[0].score, ag: this.teams[1].score, events: this.goals, minute: finished ? 90 : this.minute(), finished, perf: this.perf(), stats: this.stats,
+      cards: this.all.filter(p => p.yellow > 0 || p.off).map(p => ({ id: p.info.id, yellows: p.yellow, red: p.off })) };
     this.phase = 'over'; this.paused = true;
     setTimeout(() => { this.game.destroy(true); this.root.innerHTML = ''; this.setup.onEnd(res); }, 0);
   }

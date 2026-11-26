@@ -122,3 +122,12 @@ kbd { background: var(--panel2); border: 2px solid var(--ink); border-radius: 5p
 .m-stats td { text-align: center; padding: 3px 12px; border-bottom: 1px solid rgba(255, 255, 255, .08); font-variant-numeric: tabular-nums; }
 .m-stats th { text-align: center; color: var(--muted); font-weight: 500; border-bottom: 1px solid rgba(255, 255, 255, .08); padding: 3px 8px; }
 .m-panel { max-height: 92vh; overflow-y: auto; }
+
+/* v1.2: form, availability, coach plan */
+.formv { display: inline-block; min-width: 34px; text-align: center; font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 6px; border: 2px solid var(--ink); }
+.formv.hot { background: var(--gold); color: #3a2a00; } .formv.good { background: var(--green); color: #05230f; } .formv.ok { background: #55608f; } .formv.cold { background: var(--red); color: #3a0008; }
+.st { font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+.st.inj { background: rgba(255, 93, 108, .2); color: #ffb3bb; } .st.ban { background: rgba(255, 93, 108, .2); color: #ffb3bb; }
+.plan { background: var(--bg2); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; font-size: 15px; line-height: 1.4; }
+.plan a { color: var(--gold); }
+.notes { margin: 0; padding-left: 18px; display: grid; gap: 4px; }

@@ -1,3 +1,5 @@
 node_modules
 dist
 .claude
+# career saves written by the dev server
+saves/

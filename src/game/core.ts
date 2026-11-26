@@ -100,10 +100,11 @@ export const squadOf = (w: World, clubId: number): Player[] =>
   Object.values(w.players).filter(p => p.clubId === clubId).sort((a, b) => POS_ORDER.indexOf(a.pos) - POS_ORDER.indexOf(b.pos) || b.ovr - a.ovr);
 export const managerOf = (w: World, c: Club): Manager | null => (c.managerId != null ? w.managers[c.managerId] ?? null : null);
 
-export function autoLineup(squad: Player[], formation: string): Lineup {
+/** Greedy best-fit lineup. `score` rates a player in a slot (default: rating × positional fit). */
+export function autoLineup(squad: Player[], formation: string, score: (p: Player, slot: Pos) => number = (p, slot) => p.ovr * posFit(p.pos, slot)): Lineup {
   const slots = FORMATIONS[formation] ?? FORMATIONS['4-4-2'];
   const pairs: { s: number; p: Player; score: number }[] = [];
-  slots.forEach((sl, s) => squad.forEach(p => pairs.push({ s, p, score: p.ovr * posFit(p.pos, sl.pos) })));
+  slots.forEach((sl, s) => squad.forEach(p => pairs.push({ s, p, score: score(p, sl.pos) })));
   pairs.sort((a, b) => b.score - a.score);
   const starters: number[] = new Array(slots.length).fill(-1);
   const used = new Set<number>();
@@ -118,12 +119,18 @@ export function autoLineup(squad: Player[], formation: string): Lineup {
   return { formation: FORMATIONS[formation] ? formation : '4-4-2', starters, bench: bench.map(p => p.id) };
 }
 
-/** Returns a valid lineup for a club: the user's saved one (repaired if needed) or the manager's pick. */
+/** Fit to play: not injured and not suspended. */
+export const isAvailable = (w: World, p: Player) => (!p.injury || p.injury.until <= absDay(w)) && !(p.ban > 0);
+/** Average of the last five match ratings (6.6 = neutral when there's no history). */
+export const formOf = (p: Player) => (p.form?.length ? p.form.reduce((a, b) => a + b, 0) / p.form.length : 6.6);
+export const availableSquad = (w: World, clubId: number) => squadOf(w, clubId).filter(p => isAvailable(w, p));
+
+/** Returns a valid lineup for a club, replacing anyone who is injured, suspended or no longer at the club. */
 export function getLineup(w: World, club: Club): Lineup {
-  const squad = squadOf(w, club.id);
+  const squad = availableSquad(w, club.id);
   const mgr = managerOf(w, club);
   const formation = club.lineup?.formation ?? mgr?.formation ?? '4-4-2';
-  if (!club.lineup) return autoLineup(squad, formation);
+  if (!club.lineup) { club.lineup = autoLineup(squad, formation); return club.lineup; }
   const ids = new Set(squad.map(p => p.id));
   const lu = club.lineup;
   const seen = new Set<number>();
@@ -153,19 +160,28 @@ const STR_W: Record<Pos, [number, number, number]> = {
   GK: [0, 0, 1.6], CB: [0, 0.1, 1], LB: [0.1, 0.3, 0.8], RB: [0.1, 0.3, 0.8], DM: [0.1, 0.8, 0.6],
   CM: [0.3, 1, 0.3], AM: [0.7, 0.8, 0.05], LW: [0.8, 0.5, 0.1], RW: [0.8, 0.5, 0.1], ST: [1, 0.2, 0],
 };
+/** How attacking/defensive a formation's shape is (sum of attack and defence weights across its slots). */
+export function shapeOf(formation: string): { att: number; def: number } {
+  const slots = FORMATIONS[formation] ?? FORMATIONS['4-4-2'];
+  return { att: slots.reduce((s, sl) => s + STR_W[sl.pos][0], 0), def: slots.reduce((s, sl) => s + STR_W[sl.pos][2], 0) };
+}
 export interface Strength { att: number; mid: number; def: number; ovr: number }
 export function teamStrength(w: World, club: Club, lu: Lineup): Strength {
   const slots = FORMATIONS[lu.formation] ?? FORMATIONS['4-4-2'];
   const sum = [0, 0, 0]; const ws = [0, 0, 0]; let tot = 0; let n = 0;
   lu.starters.forEach((id, i) => {
-    const p = w.players[id]; if (!p) return;
-    const eff = p.ovr * posFit(p.pos, slots[i].pos);
+    const p = w.players[id]; if (!p || !slots[i]) return;
+    // players in form play above their rating, players out of form below it
+    const eff = p.ovr * posFit(p.pos, slots[i].pos) + (formOf(p) - 6.6) * 1.2;
     const wt = STR_W[slots[i].pos];
     for (let k = 0; k < 3; k++) { sum[k] += eff * wt[k]; ws[k] += wt[k]; }
     tot += eff; n++;
   });
   const missing = (11 - n) * 4; // playing short-handed hurts
-  let att = sum[0] / (ws[0] || 1) - missing, mid = sum[1] / (ws[1] || 1) - missing, def = sum[2] / (ws[2] || 1) - missing;
+  const shape = shapeOf(lu.formation);
+  let att = sum[0] / (ws[0] || 1) - missing + (shape.att - 3.6) * 2.5;
+  let mid = sum[1] / (ws[1] || 1) - missing;
+  let def = sum[2] / (ws[2] || 1) - missing + (shape.def - 6.6) * 2.5;
   const m = managerOf(w, club);
   const bonus = m ? (m.rating - 70) * 0.06 : -2;
   att += bonus; mid += bonus; def += bonus;
