@@ -1,0 +1,123 @@
+[
+  {
+    "name": "Albion Premier Division", "country": "England", "nat": "ENG",
+    "clubs": [
+      { "name": "Thames City", "short": "THC", "colors": ["#1d4ed8", "#ffffff"], "rep": 90, "appeal": 92 },
+      { "name": "Northgate Athletic", "short": "NGA", "colors": ["#dc2626", "#ffffff"], "rep": 88, "appeal": 90 },
+      { "name": "Mersey Rovers", "short": "MER", "colors": ["#b91c1c", "#facc15"], "rep": 87, "appeal": 78 },
+      { "name": "Irwell Town", "short": "IRW", "colors": ["#38bdf8", "#0f172a"], "rep": 86, "appeal": 82 },
+      { "name": "Kingsbridge United", "short": "KBU", "colors": ["#f8fafc", "#1e3a8a"], "rep": 83, "appeal": 88 },
+      { "name": "Tyne Albion", "short": "TYN", "colors": ["#111827", "#f8fafc"], "rep": 81, "appeal": 66 },
+      { "name": "Aston Vale", "short": "AVL", "colors": ["#7f1d1d", "#7dd3fc"], "rep": 80, "appeal": 70 },
+      { "name": "Seaford Shore", "short": "SEA", "colors": ["#2563eb", "#fde047"], "rep": 77, "appeal": 72 },
+      { "name": "Westfield Rangers", "short": "WFR", "colors": ["#7c2d12", "#bae6fd"], "rep": 76, "appeal": 86 },
+      { "name": "Southbank Wanderers", "short": "SBW", "colors": ["#e11d48", "#1e40af"], "rep": 75, "appeal": 85 },
+      { "name": "Yorkmoor United", "short": "YMU", "colors": ["#fefce8", "#1d4ed8"], "rep": 74, "appeal": 62 },
+      { "name": "Trent County", "short": "TRC", "colors": ["#b91c1c", "#f8fafc"], "rep": 73, "appeal": 64 },
+      { "name": "Midland Borough", "short": "MBO", "colors": ["#f59e0b", "#111827"], "rep": 72, "appeal": 60 },
+      { "name": "Solent Harbour", "short": "SOL", "colors": ["#ef4444", "#111827"], "rep": 71, "appeal": 68 },
+      { "name": "Fenland Town", "short": "FEN", "colors": ["#16a34a", "#fde047"], "rep": 70, "appeal": 55 },
+      { "name": "Cotswold City", "short": "COT", "colors": ["#0f766e", "#f8fafc"], "rep": 69, "appeal": 63 },
+      { "name": "Pennine Athletic", "short": "PEN", "colors": ["#7e22ce", "#f8fafc"], "rep": 68, "appeal": 58 },
+      { "name": "Lakeland Rovers", "short": "LAK", "colors": ["#0ea5e9", "#f8fafc"], "rep": 67, "appeal": 65 },
+      { "name": "Avon City", "short": "AVO", "colors": ["#be123c", "#f8fafc"], "rep": 66, "appeal": 67 },
+      { "name": "Humber Dockers", "short": "HUM", "colors": ["#f97316", "#111827"], "rep": 65, "appeal": 54 }
+    ]
+  },
+  {
+    "name": "Liga Ibérica", "country": "Spain", "nat": "ESP",
+    "clubs": [
+      { "name": "Castilla CF", "short": "CAS", "colors": ["#f8fafc", "#7c3aed"], "rep": 92, "appeal": 95 },
+      { "name": "Costa Catalana", "short": "CCA", "colors": ["#1e3a8a", "#be123c"], "rep": 90, "appeal": 96 },
+      { "name": "Atlético Meseta", "short": "ATM", "colors": ["#dc2626", "#f8fafc"], "rep": 86, "appeal": 90 },
+      { "name": "Cantábrico Athletic", "short": "CAN", "colors": ["#b91c1c", "#111827"], "rep": 81, "appeal": 70 },
+      { "name": "Donostia Mar", "short": "DON", "colors": ["#2563eb", "#f8fafc"], "rep": 80, "appeal": 80 },
+      { "name": "Villa Cerámica", "short": "VCE", "colors": ["#fde047", "#1e3a8a"], "rep": 79, "appeal": 68 },
+      { "name": "Guadalquivir Verde", "short": "GUA", "colors": ["#16a34a", "#f8fafc"], "rep": 78, "appeal": 82 },
+      { "name": "Andaluz Sur", "short": "AND", "colors": ["#f8fafc", "#dc2626"], "rep": 77, "appeal": 80 },
+      { "name": "Turia CF", "short": "TUR", "colors": ["#f8fafc", "#111827"], "rep": 76, "appeal": 83 },
+      { "name": "Galicia Celeste", "short": "GAL", "colors": ["#7dd3fc", "#f8fafc"], "rep": 74, "appeal": 72 },
+      { "name": "Isla Bermeja", "short": "ISB", "colors": ["#b91c1c", "#111827"], "rep": 73, "appeal": 85 },
+      { "name": "Osasun Rojo", "short": "OSR", "colors": ["#991b1b", "#1e3a8a"], "rep": 73, "appeal": 62 },
+      { "name": "Rayo Sierra", "short": "RAY", "colors": ["#f8fafc", "#ef4444"], "rep": 72, "appeal": 84 },
+      { "name": "Getaria Azul", "short": "GET", "colors": ["#1d4ed8", "#f8fafc"], "rep": 71, "appeal": 70 },
+      { "name": "Llanada FC", "short": "LLA", "colors": ["#1e40af", "#f8fafc"], "rep": 70, "appeal": 60 },
+      { "name": "Alhambra CF", "short": "ALH", "colors": ["#dc2626", "#f8fafc"], "rep": 69, "appeal": 74 },
+      { "name": "Bahía Gaditana", "short": "BGA", "colors": ["#fde047", "#1d4ed8"], "rep": 68, "appeal": 76 },
+      { "name": "Canaria Sol", "short": "CSO", "colors": ["#facc15", "#1e40af"], "rep": 68, "appeal": 82 },
+      { "name": "Pisuerga Club", "short": "PIS", "colors": ["#6d28d9", "#f8fafc"], "rep": 66, "appeal": 58 },
+      { "name": "Aragón Blanco", "short": "ARA", "colors": ["#f8fafc", "#1d4ed8"], "rep": 65, "appeal": 64 }
+    ]
+  },
+  {
+    "name": "Bundesrunde", "country": "Germany", "nat": "GER",
+    "clubs": [
+      { "name": "FC Isar", "short": "ISA", "colors": ["#dc2626", "#f8fafc"], "rep": 91, "appeal": 85 },
+      { "name": "Ruhrpott 09", "short": "RUH", "colors": ["#fde047", "#111827"], "rep": 86, "appeal": 70 },
+      { "name": "Rheinwerk 04", "short": "RHW", "colors": ["#111827", "#dc2626"], "rep": 85, "appeal": 68 },
+      { "name": "Sachsen Sport", "short": "SAC", "colors": ["#f8fafc", "#dc2626"], "rep": 84, "appeal": 66 },
+      { "name": "Mainufer SG", "short": "MAI", "colors": ["#111827", "#f8fafc"], "rep": 79, "appeal": 78 },
+      { "name": "Neckar 93", "short": "NEC", "colors": ["#f8fafc", "#dc2626"], "rep": 79, "appeal": 72 },
+      { "name": "Breisgau SC", "short": "BRE", "colors": ["#b91c1c", "#111827"], "rep": 76, "appeal": 74 },
+      { "name": "Kraichgau TSG", "short": "KRA", "colors": ["#2563eb", "#f8fafc"], "rep": 75, "appeal": 55 },
+      { "name": "Wolfsfeld VfL", "short": "WOL", "colors": ["#22c55e", "#f8fafc"], "rep": 75, "appeal": 52 },
+      { "name": "Niederrhein 00", "short": "NIE", "colors": ["#f8fafc", "#16a34a"], "rep": 74, "appeal": 58 },
+      { "name": "Weser Grün", "short": "WES", "colors": ["#15803d", "#f8fafc"], "rep": 73, "appeal": 70 },
+      { "name": "Spree Union", "short": "SPR", "colors": ["#dc2626", "#fde047"], "rep": 72, "appeal": 88 },
+      { "name": "Fuggerstadt FC", "short": "FUG", "colors": ["#f8fafc", "#b91c1c"], "rep": 70, "appeal": 64 },
+      { "name": "Rheinhessen 05", "short": "RHH", "colors": ["#ef4444", "#f8fafc"], "rep": 70, "appeal": 62 },
+      { "name": "Domstadt FC", "short": "DOM", "colors": ["#f8fafc", "#dc2626"], "rep": 69, "appeal": 76 },
+      { "name": "Hansa Nord", "short": "HAN", "colors": ["#1e40af", "#f8fafc"], "rep": 68, "appeal": 84 },
+      { "name": "Schwaben Heide", "short": "SCH", "colors": ["#dc2626", "#1e40af"], "rep": 66, "appeal": 54 },
+      { "name": "Elbe Kiez", "short": "ELB", "colors": ["#78350f", "#f8fafc"], "rep": 65, "appeal": 86 }
+    ]
+  },
+  {
+    "name": "Serie Prima", "country": "Italy", "nat": "ITA",
+    "clubs": [
+      { "name": "Inter Navigli", "short": "INA", "colors": ["#1e3a8a", "#111827"], "rep": 88, "appeal": 90 },
+      { "name": "Milano Rosso", "short": "MIR", "colors": ["#dc2626", "#111827"], "rep": 85, "appeal": 90 },
+      { "name": "Juventa Torino", "short": "JUV", "colors": ["#f8fafc", "#111827"], "rep": 85, "appeal": 78 },
+      { "name": "Partenope SC", "short": "PAR", "colors": ["#38bdf8", "#f8fafc"], "rep": 85, "appeal": 84 },
+      { "name": "Orobica BC", "short": "ORO", "colors": ["#1d4ed8", "#111827"], "rep": 82, "appeal": 66 },
+      { "name": "Capitolina AS", "short": "CAP", "colors": ["#9f1239", "#f59e0b"], "rep": 81, "appeal": 92 },
+      { "name": "Tevere Celeste", "short": "TEV", "colors": ["#7dd3fc", "#f8fafc"], "rep": 80, "appeal": 90 },
+      { "name": "Arno Viola", "short": "ARN", "colors": ["#7c3aed", "#f8fafc"], "rep": 78, "appeal": 88 },
+      { "name": "Felsinea FC", "short": "FEL", "colors": ["#b91c1c", "#1e3a8a"], "rep": 77, "appeal": 76 },
+      { "name": "Granata Torino", "short": "GRA", "colors": ["#7f1d1d", "#f8fafc"], "rep": 74, "appeal": 76 },
+      { "name": "Friuli Calcio", "short": "FRI", "colors": ["#f8fafc", "#111827"], "rep": 72, "appeal": 62 },
+      { "name": "Lanterna Genova", "short": "LAN", "colors": ["#b91c1c", "#1e3a8a"], "rep": 71, "appeal": 80 },
+      { "name": "Riviera Doria", "short": "RIV", "colors": ["#2563eb", "#f8fafc"], "rep": 70, "appeal": 80 },
+      { "name": "Isola Sarda", "short": "ISS", "colors": ["#b91c1c", "#1e3a8a"], "rep": 69, "appeal": 82 },
+      { "name": "Scaligera HV", "short": "SCA", "colors": ["#facc15", "#1e3a8a"], "rep": 68, "appeal": 72 },
+      { "name": "Salento US", "short": "SAL", "colors": ["#facc15", "#dc2626"], "rep": 68, "appeal": 78 },
+      { "name": "Emilia Crociata", "short": "EMI", "colors": ["#fde047", "#1d4ed8"], "rep": 68, "appeal": 64 },
+      { "name": "Brianza AC", "short": "BRI", "colors": ["#dc2626", "#f8fafc"], "rep": 67, "appeal": 68 },
+      { "name": "Lario Calcio", "short": "LAR", "colors": ["#1e40af", "#f8fafc"], "rep": 67, "appeal": 86 },
+      { "name": "Laguna Venezia", "short": "LAG", "colors": ["#ea580c", "#15803d"], "rep": 65, "appeal": 88 }
+    ]
+  },
+  {
+    "name": "Ligue Première", "country": "France", "nat": "FRA",
+    "clubs": [
+      { "name": "Paris Lumière", "short": "PLU", "colors": ["#1e3a8a", "#dc2626"], "rep": 90, "appeal": 97 },
+      { "name": "Olympique Phocée", "short": "OPH", "colors": ["#f8fafc", "#38bdf8"], "rep": 82, "appeal": 84 },
+      { "name": "AS Rocher", "short": "ASR", "colors": ["#dc2626", "#f8fafc"], "rep": 81, "appeal": 94 },
+      { "name": "Olympique Rhône", "short": "ORH", "colors": ["#f8fafc", "#1e3a8a"], "rep": 80, "appeal": 80 },
+      { "name": "Flandre OSC", "short": "FLA", "colors": ["#b91c1c", "#1e3a8a"], "rep": 79, "appeal": 68 },
+      { "name": "Baie des Anges", "short": "BDA", "colors": ["#111827", "#dc2626"], "rep": 77, "appeal": 90 },
+      { "name": "Artois RC", "short": "ART", "colors": ["#facc15", "#b91c1c"], "rep": 76, "appeal": 55 },
+      { "name": "Stade Armor", "short": "ARM", "colors": ["#dc2626", "#111827"], "rep": 75, "appeal": 72 },
+      { "name": "Alsace RC", "short": "ALS", "colors": ["#2563eb", "#f8fafc"], "rep": 73, "appeal": 70 },
+      { "name": "Garonne Violet", "short": "GAR", "colors": ["#6d28d9", "#f8fafc"], "rep": 72, "appeal": 76 },
+      { "name": "Champagne Stade", "short": "CHA", "colors": ["#dc2626", "#f8fafc"], "rep": 71, "appeal": 64 },
+      { "name": "Loire Jaune", "short": "LOI", "colors": ["#fde047", "#15803d"], "rep": 70, "appeal": 70 },
+      { "name": "Hérault SC", "short": "HER", "colors": ["#1e3a8a", "#f97316"], "rep": 69, "appeal": 78 },
+      { "name": "Finistère SB", "short": "FIN", "colors": ["#dc2626", "#f8fafc"], "rep": 69, "appeal": 66 },
+      { "name": "Normandie HAC", "short": "NOR", "colors": ["#7dd3fc", "#1e3a8a"], "rep": 67, "appeal": 60 },
+      { "name": "Bourgogne AJ", "short": "BOU", "colors": ["#f8fafc", "#2563eb"], "rep": 67, "appeal": 56 },
+      { "name": "Anjou SCO", "short": "ANJ", "colors": ["#111827", "#f8fafc"], "rep": 66, "appeal": 62 },
+      { "name": "Forez Vert", "short": "FOR", "colors": ["#16a34a", "#f8fafc"], "rep": 66, "appeal": 58 }
+    ]
+  }
+]
