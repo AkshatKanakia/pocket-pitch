@@ -1,5 +1,5 @@
 import './style.css';
-import { FORMATIONS, FORMATION_NAMES, POS_GROUP, POS_ORDER, Rng, SEASON_LENGTH, absDay, autoLineup, availableSquad, formOf, isAvailable, contractText, dateOf, expectText, fmtDate, getLineup, managerOf, money, ordinal, posFit, rng, seasonLabel, squadOf, teamStrength, windowOpen } from './game/core';
+import { FORMATIONS, FORMATION_NAMES, POS_GROUP, POS_ORDER, Rng, SEASON_LENGTH, absDay, autoLineup, availableSquad, fitnessOf, formOf, isAvailable, moraleLabel, moraleOf, contractText, dateOf, expectText, fmtDate, getLineup, managerOf, money, ordinal, posFit, rng, seasonLabel, squadOf, teamStrength, windowOpen } from './game/core';
 import { migrateWorld, newWorld } from './game/generate';
 import { deleteSave, detectBackend, exportWorld, listSlots, loadWorld, readSaveFile, saveWorld, type Backend, type SlotMeta } from './game/save';
 import { prepareLineup } from './game/coach';
@@ -164,7 +164,8 @@ function homeScreen(): string {
     <div class="panel"><div class="row"><h3 class="grow">${w.leagues[c.leagueId].name}</h3><button class="btn small" data-a="go" data-s="league">Full table</button></div>${tableHtml(c.leagueId, [...Array(7)].map((_, i) => from + i))}</div>
     </div><div>
     <div class="panel"><h3>Club</h3><div class="kv"><div><small>League position</small><b>${pos + 1}${['st', 'nd', 'rd'][pos] ?? 'th'}</b></div><div><small>Squad</small><b>${squadOf(w, c.id).length}</b></div>
-      <div><small>Manager</small><b style="font-size:15px">${m ? `<a href="#" data-a="manager" data-id="${m.id}">${m.name}</a>` : '<span class="red">None!</span>'}</b></div><div><small>Trophies</small><b>${c.trophies.length}</b></div></div></div>
+      <div><small>Manager</small><b style="font-size:15px">${m ? `<a href="#" data-a="manager" data-id="${m.id}">${m.name}</a>` : '<span class="red">None!</span>'}</b></div><div><small>Trophies</small><b>${c.trophies.length}</b></div>
+      <div><small>Squad fitness</small><b>${Math.round(squadOf(w, c.id).reduce((s, p) => s + fitnessOf(p), 0) / Math.max(1, squadOf(w, c.id).length))}%</b></div><div><small>Squad morale</small><b>${moraleLabel(squadOf(w, c.id).reduce((s, p) => s + moraleOf(p), 0) / Math.max(1, squadOf(w, c.id).length)).label}</b></div></div></div>
     <div class="panel"><h3>Recent results</h3>${res.length ? res.map(f => fixtureRow(f)).join('') : '<span class="muted">No matches played yet.</span>'}</div>
     <div class="panel"><h3>News</h3><div class="news">${w.news.slice(0, 40).map(n => `<div><small>${dateOf(n.season, n.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small>${n.kind === 'award' ? '🏆 ' : n.kind === 'transfer' ? '🔁 ' : ''}${n.text}</div>`).join('') || '<span class="muted">Nothing yet.</span>'}</div></div>
     </div></div>`;
@@ -182,6 +183,8 @@ const formBadge = (p: Player) => {
   const f = formOf(p);
   return `<span class="formv ${f >= 7.2 ? 'hot' : f >= 6.7 ? 'good' : f >= 6.2 ? 'ok' : 'cold'}" title="Last ${p.form.length} ratings: ${p.form.join(', ')}">${f.toFixed(1)}</span>`;
 };
+const fitBadge = (p: Player) => { const f = Math.round(fitnessOf(p)); return `<span class="fitv ${f >= 90 ? 'good' : f >= 78 ? 'ok' : 'low'}" title="Match fitness">${f}%</span>`; };
+const moraleBadge = (p: Player) => { const m = moraleLabel(moraleOf(p)); return `<span class="int ${m.tone}" title="Morale ${Math.round(moraleOf(p))}/100">${m.label}</span>`; };
 function statusTag(p: Player): string {
   const today = absDay(W());
   if (p.injury && p.injury.until > today) return ` <span class="st inj" title="${esc(p.injury.type)}">🚑 ${durationText(p.injury.until - today)}</span>`;
@@ -206,10 +209,10 @@ function playerRows(ps: Player[], mode: 'mine' | 'other' | 'market'): string {
   const w = W();
   const ctx: InterestCtx | null = mode === 'mine' ? null : interestCtx(w, w.userClubId);
   return `<div class="scroll"><table><tr><th>#</th><th>Name</th><th>Pos</th><th class="num">Age</th><th>Nat</th><th>OVR</th><th>POT</th>${mode === 'market' ? '<th>Club</th>' : ''}
-    <th class="num">Value</th><th class="num">Wage</th><th>${mode === 'mine' ? 'Contract' : 'Interest'}</th><th>Form</th><th class="num">Apps</th><th class="num">G</th><th class="num">A</th><th class="num">Rat</th></tr>
+    <th class="num">Value</th><th class="num">Wage</th><th>${mode === 'mine' ? 'Contract' : 'Interest'}</th><th>Form</th>${mode === 'mine' ? '<th>Fitness</th><th>Morale</th>' : ''}<th class="num">Apps</th><th class="num">G</th><th class="num">A</th><th class="num">Rat</th></tr>
     ${ps.map(p => `<tr class="click" data-a="player" data-id="${p.id}"><td class="muted">${p.num || '-'}</td><td><b>${p.name}</b>${statusTag(p)} <span class="muted small">${p.role}</span></td><td>${posTag(p.pos)}</td><td class="num">${p.age}</td><td>${flag(p.nat)}</td><td>${ovr(p.ovr)}${gain(p)}</td><td>${ovr(p.pot)}</td>
       ${mode === 'market' ? `<td>${p.clubId == null ? '<span class="green">Free agent</span>' : crest(w.clubs[p.clubId], 16) + ' ' + w.clubs[p.clubId].short}</td>` : ''}
-      <td class="num">${money(p.value)}</td><td class="num">${money(p.wage)}</td><td>${ctx ? interestTag(playerInterest(w, p, ctx)) : contractCell(p)}</td><td>${formBadge(p)}</td>
+      <td class="num">${money(p.value)}</td><td class="num">${money(p.wage)}</td><td>${ctx ? interestTag(playerInterest(w, p, ctx)) : contractCell(p)}</td><td>${formBadge(p)}</td>${mode === 'mine' ? `<td>${fitBadge(p)}</td><td>${moraleBadge(p)}</td>` : ''}
       <td class="num">${p.cur.apps}</td><td class="num">${p.cur.goals}</td><td class="num">${p.cur.assists}</td><td class="num">${p.cur.apps ? avgRating(p).toFixed(2) : '-'}</td></tr>`).join('')}</table></div>`;
 }
 
@@ -235,7 +238,7 @@ function lineupScreen(): string {
   const res = sq.filter(p => !inXI.has(p.id) && !onBench.has(p.id) && isAvailable(w, p));
   const out = sq.filter(p => !isAvailable(w, p));
   const st = teamStrength(w, c, lu), m = managerOf(w, c);
-  const li = (p: Player, tok: string) => `<div class="li ${S.sel === tok ? 'sel' : ''}" data-a="pickslot" data-t="${tok}">${posTag(p.pos)} ${ovr(p.ovr)} <span class="grow">${p.name}</span>${formBadge(p)}<span class="muted">${p.age}y</span></div>`;
+  const li = (p: Player, tok: string) => `<div class="li ${S.sel === tok ? 'sel' : ''}" data-a="pickslot" data-t="${tok}">${posTag(p.pos)} ${ovr(p.ovr)} <span class="grow">${p.name}</span>${formBadge(p)}${fitBadge(p)}<span class="muted">${p.age}y</span></div>`;
   const plan = c.plan;
   return `<div class="grid2"><div>
     <div class="panel"><div class="row"><h3 class="grow" style="margin:0">Starting XI${opp ? ` <span class="muted" style="font-size:14px">vs ${opp.name}</span>` : ''}</h3>
@@ -247,7 +250,7 @@ function lineupScreen(): string {
         const p = w.players[id], s = slots[i]; if (!p || !s) return '';
         const fit = posFit(p.pos, s.pos); const tok = 's:' + i;
         return `<div class="chip ${S.sel === tok ? 'sel' : ''} ${fit < 0.85 ? 'bad' : ''}" style="left:${9 + s.x * 84}%;top:${8 + s.y * 84}%" data-a="pickslot" data-t="${tok}">
-          <div class="dot" style="background:${p.pos === 'GK' && s.pos === 'GK' ? '#f59e0b' : c.colors[0]};color:${p.pos === 'GK' && s.pos === 'GK' ? '#05081c' : textOn(c.colors[0])}">${Math.round(p.ovr * fit)}</div><div class="nm"><b>${s.pos}</b> ${p.name.split(' ').slice(-1)[0]}</div></div>`;
+          <div class="dot" style="background:${p.pos === 'GK' && s.pos === 'GK' ? '#f59e0b' : c.colors[0]};color:${p.pos === 'GK' && s.pos === 'GK' ? '#05081c' : textOn(c.colors[0])}">${Math.round(p.ovr * fit)}</div><div class="nm"><b>${s.pos}</b> ${p.name.split(' ').slice(-1)[0]}</div><div class="fitbar"><i style="width:${Math.round(fitnessOf(p))}%;background:${fitnessOf(p) >= 90 ? 'var(--green)' : fitnessOf(p) >= 78 ? 'var(--gold)' : 'var(--red)'}"></i></div></div>`;
       }).join('')}</div>
       <div class="kv" style="margin-top:12px"><div><small>Attack</small><b>${Math.round(st.att)}</b></div><div><small>Midfield</small><b>${Math.round(st.mid)}</b></div><div><small>Defence</small><b>${Math.round(st.def)}</b></div><div><small>Team rating</small><b>${Math.round(st.ovr)}</b></div></div></div>
     ${plan ? `<div class="panel"><h3>${c.autoPick && !c.userEdited ? `${m ? esc(m.name) : 'The coach'}'s plan` : 'Team selection'}${opp ? ` vs ${opp.name}` : ''}</h3>
@@ -329,7 +332,8 @@ function playerScreen(id: number): string {
     <div class="row" style="margin-top:12px;gap:16px">${statusTag(p) ? `<span><b>Status:</b>${statusTag(p)} ${p.injury && p.injury.until > absDay(w) ? esc(p.injury.type) : p.ban > 0 ? 'Suspended' : ''}</span>` : '<span><b>Status:</b> <span class="green">Available</span></span>'}
       <span><b>Form:</b> ${formBadge(p)} ${p.form?.length ? `<span class="muted">(${p.form.join(' · ')})</span>` : ''}</span>
       <span><b>Cards:</b> 🟨 ${p.cur.yellows ?? 0} 🟥 ${p.cur.reds ?? 0} <span class="muted">(5 yellows = 1-match ban)</span></span>
-      <span><b>Starts:</b> ${p.cur.starts ?? 0} of ${p.cur.apps} apps</span></div></div>
+      <span><b>Starts:</b> ${p.cur.starts ?? 0} of ${p.cur.apps} apps</span>
+      ${p.clubId != null ? `<span><b>Fitness:</b> ${fitBadge(p)}</span><span><b>Morale:</b> ${moraleBadge(p)}</span>` : ''}</div></div>
     <div class="grid2"><div>
       <div class="panel"><h3>Attributes</h3>${names.filter(([k]) => (p.pos === 'GK') === (k === 'gk') || k === 'phy' || k === 'pas' || p.pos !== 'GK').map(([k, n]) => `<div class="attr"><span>${n}</span><div class="bar"><i style="width:${p.attrs[k]}%;background:${p.attrs[k] >= 80 ? 'var(--gold)' : p.attrs[k] >= 65 ? 'var(--green)' : p.attrs[k] >= 45 ? 'var(--blue)' : 'var(--red)'}"></i></div><b>${p.attrs[k]}</b></div>`).join('')}</div>
       <div class="panel"><h3>Development</h3>
@@ -517,7 +521,8 @@ function matchTeam(c: Club, human: boolean): MatchTeam {
   const w = W(), lu = getLineup(w, c), slots = FORMATIONS[lu.formation], m = managerOf(w, c);
   return {
     name: c.name, short: c.short, colors: c.colors, formation: lu.formation, style: m?.style ?? 'balanced', human,
-    players: lu.starters.filter(id => w.players[id]).map((id, i) => { const p = w.players[id]; return { id: p.id, name: p.name, num: p.num, pos: slots[i].pos, attrs: p.attrs, skin: p.skin, hair: p.hair }; }),
+    players: lu.starters.filter(id => w.players[id]).map((id, i) => { const p = w.players[id]; return { id: p.id, name: p.name, num: p.num, pos: slots[i].pos, attrs: p.attrs, skin: p.skin, hair: p.hair, ovr: p.ovr, fitness: fitnessOf(p) }; }),
+    bench: lu.bench.map(id => w.players[id]).filter(p => p && isAvailable(w, p)).map(p => ({ id: p.id, name: p.name, num: p.num, pos: p.pos, attrs: p.attrs, skin: p.skin, hair: p.hair, ovr: p.ovr, fitness: fitnessOf(p) })),
   };
 }
 function playMatch() {
@@ -532,7 +537,7 @@ function playMatch() {
       $match.classList.add('hidden'); $app.classList.remove('hidden');
       let { hg, ag } = r; const events = r.events.slice();
       if (!r.finished) { const rest = simulateScore(w, f, rng, r.minute); hg += rest.hg; ag += rest.ag; events.push(...rest.events); }
-      finalizeMatch(w, f, hg, ag, events, rng, { perf: r.perf, cards: r.cards, played: true });
+      finalizeMatch(w, f, hg, ag, events, rng, { perf: r.perf, cards: r.cards, played: true, subs: r.subs });
       S.lastMatch = r.finished ? { fid: f.id, stats: r.stats } : null;
       addNews(w, 'result', `${w.clubs[f.home].name} ${hg}–${ag} ${w.clubs[f.away].name}`);
       simDay(w); save(); go('home', undefined, false); resultModal(f);

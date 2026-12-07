@@ -124,6 +124,17 @@ export const isAvailable = (w: World, p: Player) => (!p.injury || p.injury.until
 /** Average of the last five match ratings (6.6 = neutral when there's no history). */
 export const formOf = (p: Player) => (p.form?.length ? p.form.reduce((a, b) => a + b, 0) / p.form.length : 6.6);
 export const availableSquad = (w: World, clubId: number) => squadOf(w, clubId).filter(p => isAvailable(w, p));
+export const fitnessOf = (p: Player) => p.fitness ?? 100;
+export const moraleOf = (p: Player) => p.morale ?? 70;
+export function moraleLabel(m: number): { label: string; tone: 'good' | 'ok' | 'bad' } {
+  if (m >= 85) return { label: 'Superb', tone: 'good' };
+  if (m >= 68) return { label: 'Good', tone: 'good' };
+  if (m >= 50) return { label: 'Okay', tone: 'ok' };
+  if (m >= 30) return { label: 'Low', tone: 'bad' };
+  return { label: 'Unhappy', tone: 'bad' };
+}
+/** How much tiredness and mood change a player's effective rating in simulated matches. */
+export const conditionBonus = (p: Player) => -Math.max(0, 85 - fitnessOf(p)) * 0.2 + (moraleOf(p) - 65) * 0.03;
 
 /** Returns a valid lineup for a club, replacing anyone who is injured, suspended or no longer at the club. */
 export function getLineup(w: World, club: Club): Lineup {
@@ -172,7 +183,7 @@ export function teamStrength(w: World, club: Club, lu: Lineup): Strength {
   lu.starters.forEach((id, i) => {
     const p = w.players[id]; if (!p || !slots[i]) return;
     // players in form play above their rating, players out of form below it
-    const eff = p.ovr * posFit(p.pos, slots[i].pos) + (formOf(p) - 6.6) * 1.2;
+    const eff = p.ovr * posFit(p.pos, slots[i].pos) + (formOf(p) - 6.6) * 1.2 + conditionBonus(p);
     const wt = STR_W[slots[i].pos];
     for (let k = 0; k < 3; k++) { sum[k] += eff * wt[k]; ws[k] += wt[k]; }
     tot += eff; n++;

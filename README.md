@@ -10,11 +10,12 @@ Inspired by the arcade sports-management genre (games like Hoop Land), reimagine
 - Full 11v11 matches on a scrolling pixel-art pitch with a radar, popups for tackles, interceptions and headers, and a stats screen.
 - Player attributes drive everything: pace, dribbling, passing, shooting, defending and physical strength all change how a player moves and plays.
 - Timed standing tackles and slide tackles, shoulder-to-shoulder duels, interceptions, headers, fouls, cards, free kicks with walls, corners and penalties.
+- Players tire during the match; make up to three live substitutions from the pause menu.
 
 **In the office**
 - 96 clubs across five leagues, each with a generated crest, squad and manager.
 - A coach who scouts every opponent and picks the team on form, matchups and his own style — and explains why.
-- Form, injuries, suspensions and substitutes, so squad depth matters over a season.
+- Form, fatigue, morale, injuries, suspensions and substitutes, so squad depth matters over a season.
 - Transfer market with two-stage negotiation (fee with the club, wages and contract length with the player) and a player-interest system.
 - Board-set budgets that depend on results, contracts, release pay-offs and wage budgets.
 - XP-based player progression, ageing, retirement and academy graduates.
@@ -24,6 +25,7 @@ Inspired by the arcade sports-management genre (games like Hoop Land), reimagine
 
 | Version | Focus |
 |---|---|
+| **v1.3** | Fatigue and match fitness, player morale, live substitutions in played matches |
 | **v1.2** | Saves to disk and save export/import; a coach who adapts to each opponent; form, injuries, suspensions and substitutes |
 | **v1.1** | Realism pass: attributes that matter, visible tackling and physical duels, set-piece space, tougher finances, transfer and wage negotiation, contracts, XP progression |
 | **v1.0** | First playable version: 11v11 arcade match, five leagues, transfer market, lineups, season simulation, awards and saves |
@@ -62,7 +64,7 @@ The game autosaves after every match and transfer, into one of three career slot
 | Sprint | Shift |
 | Pass (with the ball) / switch player (without) | J or Z |
 | Shoot (hold for power, up/down to aim) / tackle | K, X or Space |
-| Pause | Esc |
+| Pause and substitutions | Esc |
 
 ## Project structure
 
@@ -82,7 +84,7 @@ vite.config.ts dev-server plugin that stores saves in saves/
 
 ## Roadmap
 
-Planned for later versions: offside rule, live substitutions during played matches, domestic cups and a European competition, morale and fatigue, training, youth academy management, promotion and relegation, and more game modes.
+Planned for later versions: offside rule, domestic cups and a European competition (more fixtures to rotate for), training, youth academy management, promotion and relegation, and more game modes.
 
 ## Disclaimer
 

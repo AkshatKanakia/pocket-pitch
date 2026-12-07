@@ -131,3 +131,15 @@ kbd { background: var(--panel2); border: 2px solid var(--ink); border-radius: 5p
 .plan { background: var(--bg2); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; font-size: 15px; line-height: 1.4; }
 .plan a { color: var(--gold); }
 .notes { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
+/* v1.3: fitness, morale, substitutions */
+.fitv { display: inline-block; min-width: 40px; text-align: center; font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 6px; border: 2px solid var(--ink); margin-left: 4px; }
+.fitv.good { background: var(--green); color: #05230f; } .fitv.ok { background: var(--gold); color: #3a2a00; } .fitv.low { background: var(--red); color: #3a0008; }
+.fitbar { width: 40px; height: 4px; margin: 2px auto 0; background: rgba(5, 8, 28, .8); border-radius: 2px; overflow: hidden; } .fitbar i { display: block; height: 100%; }
+.m-subs { text-align: left; } .m-subs h3 { margin: 0 0 4px; }
+.m-subgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: 38vh; overflow-y: auto; }
+.m-subgrid > div { display: grid; gap: 4px; align-content: start; }
+.m-sub { font: inherit; font-size: 13px; text-align: left; color: var(--text); background: var(--bg2); border: 2px solid var(--ink); border-radius: 8px; padding: 4px 8px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.m-sub:hover { background: var(--panel2); } .m-sub.sel { outline: 3px solid var(--gold); } .m-sub[disabled] { opacity: .5; cursor: default; }
+.m-sub b { color: var(--gold); min-width: 26px; }
+.m-en { margin-left: auto; width: 46px; height: 6px; background: #05081c; border-radius: 3px; overflow: hidden; flex: none; } .m-en i { display: block; height: 100%; }

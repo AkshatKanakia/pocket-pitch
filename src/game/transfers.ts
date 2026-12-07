@@ -63,6 +63,7 @@ export function transferPlayer(w: World, p: Player, to: number | null, fee: numb
   if (from != null) w.clubs[from].budget += Math.round(fee * REINVEST);
   if (to != null) w.clubs[to].budget -= fee;
   p.clubId = to; p.cur.clubId = to; p.num = 0;
+  if (to != null && to !== from) p.morale = 75; // a fresh start
   if (to != null) {
     p.wage = wage ?? roundWage(Math.max(p.wage, calcWage(p.value)));
     p.contractEnd = contractEndFor(w, years ?? preferredYears(p.age));
@@ -119,7 +120,11 @@ export function playerInterest(w: World, p: Player, ctx: InterestCtx): Interest 
     if (step <= -6) notes.push(`Would be a step down from ${cur.name}`);
     else if (step >= 6) notes.push(`Sees ${c.name} as a step up`);
   }
-  if (own) { total += 8; notes.push('Settled at the club'); }
+  if (own) {
+    const mood = p.morale ?? 70;
+    total += 8 + (mood - 65) * 0.4;
+    notes.push(mood < 40 ? 'Unhappy at the club' : mood >= 80 ? 'Very happy at the club' : 'Settled at the club');
+  }
   if (p.nat === lg.nat) { total += 6; notes.push('Likes playing in his home country'); }
   if (p.age >= 32) { total += 6; notes.push('Wants regular football late in his career'); }
   total = Math.round(clamp(total, 0, 100));

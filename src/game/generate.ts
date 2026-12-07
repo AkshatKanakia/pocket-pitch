@@ -84,7 +84,7 @@ export function makePlayer(w: World, r: Rng, nat: string, pos: Pos, age: number,
     id, name: makeName(r, nat), nat, age, pos, role, attrs: a, ovr, pot, xp: 0, clubId, value,
     wage: Math.max(1000, Math.round(calcWage(value) * r.range(0.8, 1.15) / 500) * 500),
     contractEnd: clubId == null ? w.season : w.season + (r.chance(0.12) ? 0 : r.int(1, Math.max(1, Math.min(4, preferredYears(age))))),
-    form: [], injury: null, ban: 0,
+    form: [], injury: null, ban: 0, fitness: 100, morale: 70,
     num: 0, skin: r.int(0, 4), hair: r.int(0, 5),
     cur: { season: w.season, clubId, apps: 0, goals: 0, assists: 0, cs: 0, ratingSum: 0, ovr0: ovr }, history: [], trophies: [],
   };
@@ -137,7 +137,7 @@ export const wageHeadroom = (rep: number) => 1.02 + Math.max(0, rep - 60) * 0.00
 export function newWorld(seed: number, startYear = 2026): World {
   const r = new Rng(seed);
   const w: World = {
-    version: 3, seed, season: startYear, day: 0, userClubId: -1, players: {}, managers: {}, clubs: [], leagues: [],
+    version: 4, seed, season: startYear, day: 0, userClubId: -1, players: {}, managers: {}, clubs: [], leagues: [],
     fixtures: [], history: [], news: [], nextId: 1, settings: { halfMinutes: 3, difficulty: 'normal' }, pendingReview: null, talks: {},
   };
   (leagueData as { name: string; country: string; nat: string; clubs: { name: string; short: string; colors: string[]; rep: number; appeal: number }[] }[]).forEach((ld, li) => {
@@ -186,6 +186,11 @@ export function migrateWorld(w: World): World {
     for (const p of Object.values(w.players)) { p.form = p.form ?? []; p.injury = p.injury ?? null; p.ban = p.ban ?? 0; }
     for (const c of w.clubs) { c.autoPick = c.autoPick ?? true; c.userEdited = c.userEdited ?? false; c.plan = c.plan ?? null; }
     w.version = 3;
+  }
+  if (w.version < 4) {
+    // v1.3: fatigue and morale
+    for (const p of Object.values(w.players)) { p.fitness = p.fitness ?? 100; p.morale = p.morale ?? 70; }
+    w.version = 4;
   }
   return w;
 }

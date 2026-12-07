@@ -1,4 +1,4 @@
-import { FORMATIONS, POS_GROUP, Rng, SEASON_LENGTH, absDay, baseBudget, calcOvr, calcValue, clamp, expectText, getLineup, isAvailable, keyAttrs, managerOf, money, ordinal, seasonLabel, setExpectations, squadOf, teamStrength } from './core';
+import { FORMATIONS, POS_GROUP, Rng, SEASON_LENGTH, absDay, autoLineup, fitnessOf, moraleOf, baseBudget, calcOvr, calcValue, clamp, expectText, getLineup, isAvailable, keyAttrs, managerOf, money, ordinal, seasonLabel, setExpectations, squadOf, teamStrength } from './core';
 import { prepareLineup } from './coach';
 import { FREE_AGENT_TARGET, assignNumbers, makeFreeAgent, makeYouth } from './generate';
 import { addNews, aiDaily, processContracts, roundWage, wageBill } from './transfers';
@@ -125,7 +125,13 @@ const MODERATE = ['Torn hamstring', 'Sprained ankle', 'Knee ligament strain', 'B
 const SERIOUS = ['Broken leg', 'Cruciate ligament injury', 'Torn calf muscle', 'Fractured foot', 'Achilles injury'];
 export const durationText = (days: number) => (days < 14 ? `${days} days` : `${Math.round(days / 7)} weeks`);
 /** Chance of picking up an injury in a match: weaker, older players break down more often. */
-const injuryChance = (p: Player) => 0.034 * (1 + (70 - p.attrs.phy) / 60) * (p.age >= 31 ? 1.3 : 1);
+const injuryChance = (p: Player) => 0.034 * (1 + (70 - p.attrs.phy) / 60) * (p.age >= 31 ? 1.3 : 1) * (fitnessOf(p) < 80 ? 1 + (80 - fitnessOf(p)) / 30 : 1);
+/** Running load per position: wide players and midfielders cover the most ground. */
+const WORKLOAD: Record<Pos, number> = { GK: -12, CB: 3, LB: 8, RB: 8, DM: 6, CM: 8, AM: 6, LW: 7, RW: 7, ST: 5 };
+/** Fitness used by a full match: stronger, younger players tire less. */
+export const matchCost = (p: Player, slot: Pos) => (22 + WORKLOAD[slot]) * (1.25 - p.attrs.phy / 200) * (p.age >= 30 ? 1.1 : 1);
+/** Fitness regained per day. */
+export const dailyRecovery = (p: Player) => 2 + p.attrs.phy * 0.012 - (p.age >= 30 ? 0.6 : 0);
 
 export function injure(w: World, p: Player, r: Rng, where = 'in the match') {
   const roll = r.next();
@@ -157,7 +163,7 @@ const subFit = (pos: Pos, slot: Pos) => (pos === slot ? 1 : POS_GROUP[pos] === P
  * substitutes (simulated matches only) and the manager's record.
  */
 export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, events: GoalEvent[], r: Rng,
-  opts: { perf?: Record<number, number>; cards?: CardEvent[]; played?: boolean } = {}) {
+  opts: { perf?: Record<number, number>; cards?: CardEvent[]; played?: boolean; subs?: { off: number; on: number; min: number }[] } = {}) {
   f.played = true; f.hg = hg; f.ag = ag;
   const user = f.home === w.userClubId || f.away === w.userClubId;
   if (user) f.events = events;
@@ -172,7 +178,9 @@ export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, even
     // suspended players have now served this match
     for (const p of squadOf(w, club.id)) if (p.ban > 0) p.ban--;
     const ratings = new Map<number, number>();
+    const minutes = new Map<number, { min: number; slot: Pos }>();
     const starterIds = lu.starters.filter(id => w.players[id]);
+    lu.starters.forEach((id, i) => { if (w.players[id] && slots[i]) minutes.set(id, { min: 90, slot: slots[i].pos }); });
     lu.starters.forEach((id, i) => {
       const p = w.players[id]; if (!p || !slots[i]) return;
       const goals = events.filter(e => e.scorer === id).length;
@@ -192,7 +200,7 @@ export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, even
       const bench = lu.bench.map(id => w.players[id]).filter(p => p && isAvailable(w, p));
       const outs: Player[] = [...injured];
       const tactical = starterIds.map(id => w.players[id]).filter(p => p.pos !== 'GK' && !outs.includes(p))
-        .sort((a, b) => (ratings.get(a.id) ?? 6) - (ratings.get(b.id) ?? 6));
+        .sort((a, b) => ((ratings.get(a.id) ?? 6) + (fitnessOf(a) - 85) * 0.02) - ((ratings.get(b.id) ?? 6) + (fitnessOf(b) - 85) * 0.02));
       const planned = r.int(1, 3);
       while (outs.length < planned && tactical.length) outs.push(tactical.shift()!);
       for (const off of outs.slice(0, 3)) {
@@ -205,7 +213,26 @@ export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, even
         const rt = clamp(6.3 + r.gauss() * 0.4 + result * 0.5 + (sub.ovr - 75) * 0.01, 5, 8.5);
         sub.cur.apps++; sub.cur.ratingSum += rt;
         ratings.set(sub.id, rt);
+        const min = injured.includes(off) ? r.int(5, 80) : r.int(55, 85);
+        minutes.set(off.id, { min, slot: offSlot });
+        minutes.set(sub.id, { min: 90 - min, slot: offSlot });
       }
+    }
+    // substitutions made in a match the user played
+    for (const s of opts.subs ?? []) {
+      const on = w.players[s.on], off = w.players[s.off];
+      if (!on || on.clubId !== club.id) continue;
+      const offSlot = minutes.get(s.off)?.slot ?? off?.pos ?? on.pos;
+      if (off) minutes.set(off.id, { min: s.min, slot: offSlot });
+      minutes.set(on.id, { min: Math.max(1, 90 - s.min), slot: offSlot });
+      const rt = clamp(6.3 + r.gauss() * 0.3 + result * 0.5 + (on.ovr - 75) * 0.01 + (opts.perf?.[on.id] ?? 0), 4.5, 9);
+      on.cur.apps++; on.cur.ratingSum += rt;
+      ratings.set(on.id, rt);
+    }
+    // fatigue: everyone who played loses fitness in proportion to the minutes they played
+    for (const [id, m] of minutes) {
+      const p = w.players[id];
+      p.fitness = Math.max(30, fitnessOf(p) - matchCost(p, m.slot) * m.min / 90);
     }
     // cards
     if (opts.cards) {
@@ -223,6 +250,19 @@ export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, even
       const p = w.players[id];
       p.form = [...(p.form ?? []), Math.round(rt * 10) / 10].slice(-5);
       gainXp(w, p, matchXp(p, rt) * (starterIds.includes(id) ? 1 : 0.5));
+    }
+    // morale: players want minutes in line with their standing in the squad, and enjoy good games and wins
+    const squad = squadOf(w, club.id);
+    const key = new Set(autoLineup(squad, lu.formation).starters);
+    const rotation = new Set(squad.filter(p => !key.has(p.id)).sort((a, b) => b.ovr - a.ovr).slice(0, 7).map(p => p.id));
+    for (const p of squad) {
+      const before = moraleOf(p);
+      let d: number;
+      if (ratings.has(p.id)) d = 1.2 + (ratings.get(p.id)! - 6.6) * 2 + (gf > ga ? 1.5 : gf < ga ? -1.5 : 0);
+      else if (!isAvailable(w, p)) d = 0;
+      else d = key.has(p.id) ? -3.5 : rotation.has(p.id) ? -1 : -0.3;
+      p.morale = clamp(before + d, 5, 100);
+      if (club.id === w.userClubId && before >= 30 && p.morale < 30) addNews(w, 'info', `😠 ${p.name} is unhappy with his situation at the club. Give him some games or he may want to leave.`);
     }
     if (club.id === w.userClubId) club.userEdited = false;
   }
@@ -248,8 +288,15 @@ export function simDay(w: World) {
       addNews(w, 'result', `${w.clubs[f.home].name} ${res.hg}–${res.ag} ${w.clubs[f.away].name}`);
     }
   }
+  const now = absDay(w);
+  for (const p of Object.values(w.players)) {
+    const hurt = !!p.injury && p.injury.until > now;
+    p.fitness = Math.min(hurt ? 75 : 100, fitnessOf(p) + dailyRecovery(p));
+    if (hurt && p.fitness > 75) p.fitness = 75;
+  }
   if (w.day % 7 === 3) {
     const today = absDay(w);
+    for (const p of Object.values(w.players)) { const m = moraleOf(p); p.morale = m > 66 ? m - 0.4 : m < 64 ? m + 0.4 : m; }
     for (const p of Object.values(w.players)) {
       if (p.clubId == null) continue;
       if (p.age <= 23) gainXp(w, p, trainingXp(p));
@@ -378,7 +425,12 @@ export function endSeason(w: World) {
     }
   }
   processContracts(w, r);
-  for (const p of Object.values(w.players)) p.cur = { season: w.season + 1, clubId: p.clubId, apps: 0, goals: 0, assists: 0, cs: 0, ratingSum: 0, ovr0: p.ovr };
+  for (const p of Object.values(w.players)) {
+    p.cur = { season: w.season + 1, clubId: p.clubId, apps: 0, goals: 0, assists: 0, cs: 0, ratingSum: 0, ovr0: p.ovr };
+    // pre-season: everyone is fresh again and moods settle halfway back to normal
+    p.fitness = p.injury ? 75 : 100;
+    p.morale = moraleOf(p) * 0.5 + 35;
+  }
 
   // Academy call-ups keep every squad playable
   for (const c of w.clubs) {

@@ -23,6 +23,10 @@ export interface Player {
   clubId: number | null; wage: number; contractEnd: number; value: number; num: number;
   /** Match ratings from the last five appearances, newest last. */
   form: number[]; injury: Injury | null; /** League matches still to serve. */ ban: number;
+  /** Match fitness 0-100: drops when he plays, recovers day by day. */
+  fitness: number;
+  /** Happiness 0-100: rises with playing time, good games and wins. */
+  morale: number;
   skin: number; hair: number;
   cur: SeasonLine; history: SeasonLine[]; trophies: Trophy[];
   retired?: boolean;

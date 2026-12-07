@@ -2,6 +2,31 @@
 
 All notable changes to **Pocket Pitch**, grouped by version. Newest first.
 
+## v1.3 — Fatigue, morale & live substitutions
+
+Completes the squad-management requests from the v1.2 feedback: player fatigue and morale, so a whole season needs a real squad rather than the same eleven.
+
+### Fatigue
+- Every player has **match fitness** (0–100%). Playing costs fitness according to minutes, position (wide players and midfielders run the most) and physical strength; age slows recovery. Fitness comes back a little each day, so a weekly match is sustainable for strong centre-backs and goalkeepers but not for every midfielder.
+- Tired players play below their rating in simulated matches and are **more likely to get injured**. Injured players return short of match fitness.
+- The coach **rests tired players** and says so ("X is tired (74% fitness) and gets a rest"). In a test season the coach made 35 rest decisions, 16 players made 10+ starts and 21 made 5+ appearances.
+- Everyone starts the new season fresh after pre-season.
+
+### Morale
+- Every player has **morale**, shown as Superb / Good / Okay / Low / Unhappy.
+- It rises with appearances, good ratings and wins, and falls when a player of his standing isn't picked (key players feel it most). It drifts back toward normal over time and settles halfway in pre-season.
+- High morale gives a small boost in simulated matches; low morale a small penalty. Unhappy players are flagged in the news and ask for more money to sign a new contract.
+- New signings arrive with high morale.
+
+### Live substitutions
+- In matches you play, **Esc → Substitutions** lets you make up to three changes, with an energy bar for every player on the pitch and on the bench.
+- Players **tire during the match** and get slower as they do; substitutes come on fresh. The AI makes its own changes from around the hour mark.
+- Substitutes get appearances, ratings, XP and fitness costs for the minutes they played, and cards and stats of substituted players still count.
+
+### Screens
+- Squad: fitness and morale columns. Lineup: fitness bars on the pitch and in the bench/reserve lists. Player profile: fitness and morale. Home: squad fitness and morale.
+- Saves from older versions are upgraded automatically.
+
 ## v1.2 — Squad depth & saves that stick
 
 Feedback: progress was lost between sessions, and when simulating a season the same eleven players started every game.

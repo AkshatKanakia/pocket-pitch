@@ -2,10 +2,10 @@ import Phaser from 'phaser';
 import { FORMATIONS, POS_GROUP, clamp, rng } from '../game/core';
 import type { Attrs, Difficulty, GoalEvent, Pos, Style } from '../game/types';
 
-export interface MatchPlayer { id: number; name: string; num: number; pos: Pos; attrs: Attrs; skin: number; hair: number }
-export interface MatchTeam { name: string; short: string; colors: [string, string]; formation: string; style: Style; human: boolean; players: MatchPlayer[] }
+export interface MatchPlayer { id: number; name: string; num: number; pos: Pos; attrs: Attrs; skin: number; hair: number; ovr: number; fitness: number }
+export interface MatchTeam { name: string; short: string; colors: [string, string]; formation: string; style: Style; human: boolean; players: MatchPlayer[]; bench: MatchPlayer[] }
 export interface MatchStats { poss: number[]; shots: number[]; onTarget: number[]; passes: number[]; comp: number[]; tackles: number[]; inter: number[]; fouls: number[]; corners: number[] }
-export interface MatchResult { hg: number; ag: number; events: GoalEvent[]; minute: number; finished: boolean; perf: Record<number, number>; stats: MatchStats; cards: { id: number; yellows: number; red: boolean }[] }
+export interface MatchResult { hg: number; ag: number; events: GoalEvent[]; minute: number; finished: boolean; perf: Record<number, number>; stats: MatchStats; cards: { id: number; yellows: number; red: boolean }[]; subs: { off: number; on: number; min: number }[] }
 export interface MatchSetup { home: MatchTeam; away: MatchTeam; halfSeconds: number; difficulty: Difficulty; onEnd: (r: MatchResult) => void }
 
 // Pitch geometry in metres
@@ -18,7 +18,7 @@ const HAIR = [0x2b1b0e, 0x111111, 0x6b4423, 0xd6a84f, 0xb5482a, 0x3a3a3a];
 
 type Restart = 'kickoff' | 'throw' | 'corner' | 'goalkick' | 'freekick' | 'penalty';
 interface PStat { passes: number; comp: number; tackles: number; inter: number; shots: number; onTarget: number; saves: number }
-interface T { idx: 0 | 1; side: 1 | -1; info: MatchTeam; players: P[]; score: number; human: boolean; kit: number; kit2: number; gkKit: number }
+interface T { idx: 0 | 1; side: 1 | -1; info: MatchTeam; players: P[]; score: number; human: boolean; kit: number; kit2: number; gkKit: number; bench: MatchPlayer[]; subsUsed: number; nextSub: number }
 interface P {
   info: MatchPlayer; a: Attrs; team: T; gk: boolean; pos: Pos; ax: number; ay: number;
   x: number; y: number; vx: number; vy: number; fx: number; fy: number; dvx: number; dvy: number;
@@ -26,6 +26,8 @@ interface P {
   lunge: number; ldx: number; ldy: number; lungeHit: boolean;
   cooldown: number; tackleCd: number; protect: number; decide: number; setPiece: Restart | null;
   hold: { x: number; y: number } | null; yellow: number; off: boolean; anim: number; rx: number; ry: number; st: PStat;
+  /** Energy left in this match (1 = fresh); tired players are slower. */
+  energy: number;
 }
 interface Ball { x: number; y: number; z: number; vx: number; vy: number; vz: number; shot: boolean; receiver: P | null }
 interface Pop { t: Phaser.GameObjects.Text; life: number }
@@ -92,6 +94,10 @@ export class MatchScene extends Phaser.Scene {
   private dust: { x: number; y: number; life: number }[] = [];
   stats: MatchStats = { poss: [0, 0], shots: [0, 0], onTarget: [0, 0], passes: [0, 0], comp: [0, 0], tackles: [0, 0], inter: [0, 0], fouls: [0, 0], corners: [0, 0] };
   speedMul = 1;
+  /** Players who were substituted off: their stats and cards still count. */
+  private retired: { info: MatchPlayer; st: PStat; yellow: number }[] = [];
+  private subsLog: { off: number; on: number; min: number }[] = [];
+  private subOff: number | null = null;
   /** Skip popups and effects (used by automated tests). */
   silent = false;
 
@@ -99,7 +105,7 @@ export class MatchScene extends Phaser.Scene {
 
   // ---------- setup ----------
   create() {
-    const mk = (info: MatchTeam, idx: 0 | 1): T => ({ idx, side: idx === 0 ? 1 : -1, info, players: [], score: 0, human: info.human, kit: hex(info.colors[0]), kit2: hex(info.colors[1]), gkKit: 0 });
+    const mk = (info: MatchTeam, idx: 0 | 1): T => ({ idx, side: idx === 0 ? 1 : -1, info, players: [], score: 0, human: info.human, kit: hex(info.colors[0]), kit2: hex(info.colors[1]), gkKit: 0, bench: (info.bench ?? []).slice(), subsUsed: 0, nextSub: 55 + Math.floor(rng.next() * 10) });
     const home = mk(this.setup.home, 0), away = mk(this.setup.away, 1);
     if (cdist(home.kit, away.kit) < 130) {
       [away.kit, away.kit2] = [away.kit2, away.kit];
@@ -118,6 +124,7 @@ export class MatchScene extends Phaser.Scene {
           stun: 0, fall: 0, slide: 0, sdx: 0, sdy: 0, slideHit: false, lunge: 0, ldx: 0, ldy: 0, lungeHit: false,
           cooldown: 0, tackleCd: 0, protect: 0, decide: 0, setPiece: null, hold: null, yellow: 0, off: false, anim: rng.next() * 6, rx: 0, ry: 0,
           st: { passes: 0, comp: 0, tackles: 0, inter: 0, shots: 0, onTarget: 0, saves: 0 },
+          energy: clamp((info.fitness ?? 100) / 100, 0.3, 1),
         };
         const h = this.homePos(p); p.x = h.x; p.y = h.y;
         tm.players.push(p); this.all.push(p);
@@ -172,7 +179,7 @@ export class MatchScene extends Phaser.Scene {
       <div class="m-ctrl" id="m-ctrl"></div>
       <div class="m-help">Move <kbd>WASD</kbd>/<kbd>Arrows</kbd> · Sprint <kbd>Shift</kbd><br>
         <b>Attack:</b> Pass <kbd>J</kbd>/<kbd>Z</kbd> · Shoot <kbd>K</kbd>/<kbd>X</kbd>/<kbd>Space</kbd> (hold = power, up/down = aim)<br>
-        <b>Defend:</b> Switch <kbd>J</kbd>/<kbd>Z</kbd> · Tackle <kbd>K</kbd>/<kbd>X</kbd>/<kbd>Space</kbd> (close = standing, far = slide) · Pause <kbd>Esc</kbd></div>
+        <b>Defend:</b> Switch <kbd>J</kbd>/<kbd>Z</kbd> · Tackle <kbd>K</kbd>/<kbd>X</kbd>/<kbd>Space</kbd> (close = standing, far = slide) · Pause &amp; subs <kbd>Esc</kbd></div>
       <div class="m-overlay hidden" id="m-overlay"></div>`;
     this.root.appendChild(hud);
     hud.addEventListener('click', e => {
@@ -181,6 +188,13 @@ export class MatchScene extends Phaser.Scene {
       if (el.dataset.m === 'resume') this.togglePause(false);
       if (el.dataset.m === 'sim') this.finish(false);
       if (el.dataset.m === 'done') this.finish(true);
+      const ht = this.teams.find(t => t.human);
+      if (ht && el.dataset.m === 'off') { this.subOff = Number(el.dataset.id); this.renderPause(); }
+      if (ht && el.dataset.m === 'on' && this.subOff != null) {
+        const p = ht.players.find(q => q.info.id === this.subOff), info = ht.bench.find(b => b.id === Number(el.dataset.id));
+        if (p && info) this.substitute(ht, p, info);
+        this.subOff = null; this.hudCache = ''; this.renderPause();
+      }
     });
   }
   private el(id: string) { return this.root.querySelector('#' + id) as HTMLElement; }
@@ -191,11 +205,43 @@ export class MatchScene extends Phaser.Scene {
     this.paused = on;
     const o = this.el('m-overlay');
     o.classList.toggle('hidden', !on);
-    if (on) o.innerHTML = `<div class="m-panel"><h2>Paused</h2>
+    if (on) this.renderPause();
+  }
+  private renderPause() {
+    const o = this.el('m-overlay');
+    const ht = this.teams.find(t => t.human);
+    const bar = (e: number) => `<span class="m-en"><i style="width:${Math.round(e * 100)}%;background:${e > 0.75 ? '#2fd67b' : e > 0.55 ? '#ffcc33' : '#ff5d6c'}"></i></span>`;
+    const subs = ht ? `<div class="m-subs"><h3>Substitutions <span class="muted">(${3 - ht.subsUsed} left)</span></h3>
+      ${ht.subsUsed >= 3 || !ht.bench.length ? '<p class="muted">No substitutions left.</p>' : `<p class="muted">${this.subOff == null ? 'Pick a player to take off.' : 'Now pick who comes on.'}</p>
+      <div class="m-subgrid"><div>${ht.players.filter(p => !p.off).map(p => `<button class="m-sub ${this.subOff === p.info.id ? 'sel' : ''}" data-m="off" data-id="${p.info.id}"><b>${p.pos}</b> ${p.info.name} ${bar(p.energy)}</button>`).join('')}</div>
+      <div>${ht.bench.map(b => `<button class="m-sub" data-m="on" data-id="${b.id}" ${this.subOff == null ? 'disabled' : ''}><b>${b.pos}</b> ${b.name} <span class="muted">${b.ovr}</span> ${bar(b.fitness / 100)}</button>`).join('')}</div></div>`}</div>` : '';
+    o.innerHTML = `<div class="m-panel"><h2>Paused</h2>
       <p>${this.teams[0].info.name} ${this.teams[0].score} – ${this.teams[1].score} ${this.teams[1].info.name} · ${this.minute()}'</p>
+      ${subs}
       ${this.statsTable()}
       <button class="btn primary" data-m="resume">Resume</button>
       <button class="btn" data-m="sim">Sim to full time</button></div>`;
+  }
+  /** Replaces a player on the pitch with one from the bench, in the same position. */
+  private substitute(tm: T, p: P, info: MatchPlayer) {
+    if (tm.subsUsed >= 3 || p.off) return;
+    this.retired.push({ info: p.info, st: p.st, yellow: p.yellow });
+    this.subsLog.push({ off: p.info.id, on: info.id, min: this.minute() });
+    tm.bench = tm.bench.filter(b => b.id !== info.id);
+    tm.subsUsed++;
+    p.info = info; p.a = info.attrs; p.energy = clamp(info.fitness / 100, 0.3, 1); p.yellow = 0;
+    p.st = { passes: 0, comp: 0, tackles: 0, inter: 0, shots: 0, onTarget: 0, saves: 0 };
+    this.pop(p.x, p.y, `ON: ${info.name}`, this.tone(tm));
+  }
+  /** The AI changes tired players from around the hour mark. */
+  private aiSubs(tm: T) {
+    if (tm.subsUsed >= 3 || !tm.bench.length || this.minute() < tm.nextSub) return;
+    tm.nextSub = this.minute() + 8 + Math.floor(rng.next() * 8);
+    const tired = tm.players.filter(p => !p.off && !p.gk && p !== this.owner).sort((a, b) => a.energy - b.energy)[0];
+    if (!tired || tired.energy > 0.8) return;
+    const grp = POS_GROUP[tired.pos];
+    const pool = tm.bench.filter(b => b.pos !== 'GK').sort((a, b) => (POS_GROUP[b.pos] === grp ? 10 : 0) + b.ovr - ((POS_GROUP[a.pos] === grp ? 10 : 0) + a.ovr));
+    if (pool[0]) this.substitute(tm, tired, pool[0]);
   }
   private statsTable(): string {
     const s = this.stats, [h, a] = this.teams;
@@ -214,15 +260,15 @@ export class MatchScene extends Phaser.Scene {
   }
   private perf(): Record<number, number> {
     const out: Record<number, number> = {};
-    for (const p of this.all) {
-      const s = p.st;
-      out[p.info.id] = clamp(s.comp * 0.03 - (s.passes - s.comp) * 0.05 + s.tackles * 0.15 + s.inter * 0.1 + s.onTarget * 0.12 + s.saves * 0.2 - (p.yellow ? 0.3 : 0) - (p.off ? 1 : 0), -1.2, 1.5);
-    }
+    const score = (s: PStat, yellow: number, off: boolean) => clamp(s.comp * 0.03 - (s.passes - s.comp) * 0.05 + s.tackles * 0.15 + s.inter * 0.1 + s.onTarget * 0.12 + s.saves * 0.2 - (yellow ? 0.3 : 0) - (off ? 1 : 0), -1.2, 1.5);
+    for (const r of this.retired) out[r.info.id] = score(r.st, r.yellow, false);
+    for (const p of this.all) out[p.info.id] = score(p.st, p.yellow, p.off);
     return out;
   }
   private finish(finished: boolean) {
     const res: MatchResult = { hg: this.teams[0].score, ag: this.teams[1].score, events: this.goals, minute: finished ? 90 : this.minute(), finished, perf: this.perf(), stats: this.stats,
-      cards: this.all.filter(p => p.yellow > 0 || p.off).map(p => ({ id: p.info.id, yellows: p.yellow, red: p.off })) };
+      cards: [...this.retired.filter(r => r.yellow > 0).map(r => ({ id: r.info.id, yellows: r.yellow, red: false })), ...this.all.filter(p => p.yellow > 0 || p.off).map(p => ({ id: p.info.id, yellows: p.yellow, red: p.off }))],
+      subs: this.subsLog };
     this.phase = 'over'; this.paused = true;
     setTimeout(() => { this.game.destroy(true); this.root.innerHTML = ''; this.setup.onEnd(res); }, 0);
   }
@@ -237,7 +283,7 @@ export class MatchScene extends Phaser.Scene {
   private ai(tm: T) { return !tm.human && this.opp(tm).human ? DIFF[this.setup.difficulty] : NEUTRAL; }
   /** Pace drives top speed; dribbling decides how much speed you keep with the ball. */
   private maxSpeed(p: P) {
-    let s = (4.0 + p.a.pac * 0.05) * this.ai(p.team).spd;
+    let s = (4.0 + p.a.pac * 0.05) * this.ai(p.team).spd * (0.82 + 0.18 * p.energy);
     if (this.owner === p) s *= 0.78 + p.a.dri * 0.0016;
     return s;
   }
@@ -522,6 +568,14 @@ export class MatchScene extends Phaser.Scene {
     }
     this.t += dt;
     if (this.t >= this.setup.halfSeconds && this.owner?.setPiece !== 'penalty') { this.endHalf(); return; }
+    // players tire over the 90 minutes; fitter, stronger players last longer
+    const drainScale = dt / (2 * this.setup.halfSeconds);
+    for (const p of this.all) {
+      if (p.off) continue;
+      const rate = (0.22 + (1 - p.a.phy / 100) * 0.25) * (p.gk ? 0.3 : 1) * (Math.hypot(p.vx, p.vy) > 6 ? 1.3 : 0.9);
+      p.energy = Math.max(0.35, p.energy - rate * drainScale);
+    }
+    for (const tm of this.teams) if (!tm.human) this.aiSubs(tm);
 
     const b = this.ball, o = this.owner;
     if (o) {
@@ -1232,14 +1286,14 @@ export class MatchScene extends Phaser.Scene {
   private updateHud(dt: number) {
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.el('m-banner').classList.remove('show'); }
     const c = this.ctrl;
-    const key = `${this.teams[0].score}-${this.teams[1].score}|${this.minute()}|${c?.info.id}|${Math.round(this.stamina * 20)}`;
+    const key = `${this.teams[0].score}-${this.teams[1].score}|${this.minute()}|${c?.info.id}|${Math.round(this.stamina * 20)}|${Math.round((c?.energy ?? 0) * 50)}`;
     if (key === this.hudCache) return;
     this.hudCache = key;
     this.el('m-sc').textContent = `${this.teams[0].score} – ${this.teams[1].score}`;
     this.el('m-clock').textContent = `${this.minute()}'`;
     const tier = (v: number) => (v >= 80 ? 't3' : v >= 68 ? 't2' : v >= 55 ? 't1' : 't0');
     const attrs = (['pac', 'dri', 'pas', 'sho', 'def', 'phy'] as const).map(k => `<span class="${tier(c?.a[k] ?? 0)}">${k.toUpperCase()} ${c?.a[k]}</span>`).join('');
-    this.el('m-ctrl').innerHTML = c && c.team.human ? `<b>#${c.info.num} ${c.info.name}</b> <span class="m-pos">${c.pos}</span><span class="m-stam"><i style="width:${Math.round(this.stamina * 100)}%"></i></span><div class="m-attrs">${attrs}</div>` : '';
+    this.el('m-ctrl').innerHTML = c && c.team.human ? `<b>#${c.info.num} ${c.info.name}</b> <span class="m-pos">${c.pos}</span><span class="m-stam"><i style="width:${Math.round(this.stamina * 100)}%"></i></span> <span class="muted">Energy ${Math.round(c.energy * 100)}%</span><div class="m-attrs">${attrs}</div>` : '';
   }
 }
 

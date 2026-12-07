@@ -1,4 +1,4 @@
-import { FORMATIONS, POS_GROUP, absDay, autoLineup, availableSquad, clamp, formOf, getLineup, isAvailable, managerOf, posFit, shapeOf, squadOf, teamStrength } from './core';
+import { FORMATIONS, POS_GROUP, absDay, autoLineup, availableSquad, clamp, fitnessOf, formOf, getLineup, isAvailable, managerOf, moraleOf, posFit, shapeOf, squadOf, teamStrength } from './core';
 import type { Club, CoachPlan, Lineup, Player, Pos, Style, World } from './types';
 
 /** What the coach knows about the next opponent. */
@@ -12,7 +12,13 @@ const poss = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 
 /** Bonus points on top of rating × fit when the coach picks a player for a slot, split by reason. */
 function bonuses(p: Player, slot: Pos, ctx: Ctx | null) {
-  const b = { form: (formOf(p) - 6.6) * 2.5, pace: 0, strength: 0, cover: 0, threat: 0, style: 0 };
+  const b = {
+    form: (formOf(p) - 6.6) * 2.5,
+    // tired players get rested: below 85% fitness each point costs more and more
+    rest: -Math.pow(Math.max(0, 85 - fitnessOf(p)), 1.3) * 0.35,
+    mood: (moraleOf(p) - 65) * 0.03,
+    pace: 0, strength: 0, cover: 0, threat: 0, style: 0,
+  };
   if (ctx) {
     if (DEFENDERS.includes(slot)) b.pace = (p.attrs.pac - 70) * 0.08 * ctx.paceNeed;
     if (slot === 'CB' || slot === 'DM') b.strength = (p.attrs.phy - 70) * 0.06 * ctx.physNeed;
@@ -28,17 +34,19 @@ function bonuses(p: Player, slot: Pos, ctx: Ctx | null) {
 }
 const slotScore = (p: Player, slot: Pos, ctx: Ctx | null) => {
   const b = bonuses(p, slot, ctx);
-  return p.ovr * posFit(p.pos, slot) + b.form + b.pace + b.strength + b.cover + b.threat + b.style;
+  return p.ovr * posFit(p.pos, slot) + b.form + b.rest + b.mood + b.pace + b.strength + b.cover + b.threat + b.style;
 };
 
 /** Explains a selection by the factor that gave the player the biggest edge over the man he replaced. */
 function reason(p: Player, slot: Pos, ctx: Ctx, out: Player | undefined): string {
   const bp = bonuses(p, slot, ctx), bo = out ? bonuses(out, slot, ctx) : null;
   const edge = (k: keyof typeof bp) => bp[k] - (bo ? bo[k] : 0);
-  const keys: (keyof typeof bp)[] = ['form', 'pace', 'strength', 'cover', 'threat', 'style'];
+  const keys: (keyof typeof bp)[] = ['rest', 'form', 'pace', 'strength', 'cover', 'threat', 'style', 'mood'];
   const top = keys.sort((a, b) => edge(b) - edge(a))[0];
   if (edge(top) < 0.3) return 'a slightly better fit for this game';
   switch (top) {
+    case 'rest': return out ? `${out.name} is tired (${Math.round(fitnessOf(out))}% fitness) and gets a rest` : 'fresher legs';
+    case 'mood': return 'in a better frame of mind';
     case 'form': return `in better form (${formOf(p).toFixed(1)} avg rating${out ? ` vs ${formOf(out).toFixed(1)}` : ''})`;
     case 'pace': return `quicker (pace ${p.attrs.pac}${out ? ` vs ${out.attrs.pac}` : ''}) against their fast forwards`;
     case 'strength': return `stronger (PHY ${p.attrs.phy}${out ? ` vs ${out.attrs.phy}` : ''}) against a physical side`;
