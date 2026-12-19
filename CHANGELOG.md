@@ -2,6 +2,56 @@
 
 All notable changes to **Pocket Pitch**, grouped by version. Newest first.
 
+## v2.0 — The pixel-art football pyramid
+
+The biggest update so far: a new look for the whole game, a full football pyramid with domestic and European cups, club history, and a reworked 11v11 match.
+
+### New look
+- The whole management side is redrawn as **pixel art**: a teal grid background, navy panels with chunky block shadows, pixel fonts (Press Start 2P for headings, Pixelify Sans for text) and block-style bar charts.
+- Clubs are shown by **pixel kits** instead of crests, with eight shirt designs (stripes, hoops, halves, sash, centre stripe, chest band, contrast sleeves, plain) in club colours. The same designs appear on the players in matches.
+- Pixel icons for trophies, cards, transfers, the watchlist and more.
+
+### The match
+- **Assisted passing** (on by default, can be turned off in Settings). A pass is now planned to meet the receiver: it leads him if he is running and is hit hard enough to arrive at a good pace. It is no longer a loose ball in roughly the right direction. Accuracy still comes from the passer's Passing attribute, and pressure from a nearby opponent makes it worse (more so for poor dribblers). A badly weighted or wayward pass can still be cut out.
+- **Receiving:** the player you pass to runs to meet the ball by himself, so you no longer run away from your own pass. His **first touch** depends on Dribbling, the pace of the ball, pressure and whether the ball is bouncing, so a heavy touch can still give it away.
+- **One-touch play:** press pass, through ball, lob or shoot while a pass is on its way and the receiver plays it first time.
+- **Through balls** (L / C) into space ahead of a runner, timed so he arrives with the ball. **Lofted passes and crosses** (I / V) over the top or into the box.
+- **Attacking runs:** forwards, wingers and full-backs time runs in behind, bending along the defensive line to stay onside until the ball is played. The AI plays through balls to them when the pass is on.
+- **Offside:** anyone beyond the second-last defender when the ball is played (in the opponents' half and ahead of the ball) is caught if he plays it. Throw-ins, corners and goal kicks are exempt. A yellow marker under your passing target turns red when he is offside.
+- **Goalkeepers dive** across goal for shots they can't reach on their feet. At penalties they have to guess, and if it's your keeper, you choose the side by holding up or down.
+- **Extra time and penalty shootouts** are played live in cup ties that are level on aggregate (no away goals), with a kick-by-kick shootout tracker. The aggregate score is shown under the scoreboard.
+- **Goal replays** of the last few seconds before every goal (skip with pass or shoot).
+- **Sound:** synthesized kicks, whistles, crowd noise, roars and groans (no audio files). Toggle with M or in Settings.
+- **Controller support:** keyboard and controller work at the same time (A pass, X through ball, Y lob, B shoot, RB sprint, Start pause).
+- New pixel-art stadium: crowd in the clubs' colours, advertising boards, striped grass, penalty arcs, nets and corner flags. Players are pixel sprites with outlines, running animations, slides, falls and keeper dives.
+- AI passing was retuned to choose shorter, safer passes and to avoid closely marked team-mates. In testing, AI teams complete about 70% of their passes (82–84% of short and medium ones), score about 2.5 goals a game and convert 76% of penalties.
+
+### A full football pyramid
+- **13 professional leagues** in the five countries (Albion: 4 divisions; Ibérica, Italy and France: 2; Germany: 3), with **266 clubs**, plus non-league pools below them.
+- **Promotion and relegation** follow each country's real rules: automatic places, promotion play-offs (Albion's Championship, League One and League Two, Spain's Segunda, Italy's Serie Seconda and more) and relegation play-offs (Germany, Italy and France). League sizes stay fixed from season to season.
+- League tables are coloured by zone (champions, promotion, play-offs, Europe, relegation), with the rules written underneath.
+- Clubs relegated out of the pyramid drop into non-league; if it happens to you, you are offered jobs elsewhere.
+
+### Cups and Europe
+- Every country has its **national cup**, Albion also has a **League Cup**, and every country has a **super cup** between the champions and the cup winners. Lower-division and non-league clubs enter in the early rounds, so giant-killings happen.
+- Three **European competitions** — the **Champions Cup**, **Continental Cup** and **Conference Cup** — with a 36-team **league phase**, a knockout play-off, two-legged ties and a one-off final, plus a European **Super Cup**. Places depend on league finish and cup wins. **Country coefficients** build up season by season. 85 made-up clubs from 27 other countries fill out the field.
+- Ties are decided by aggregate score, then extra time and penalties where the real competition uses them.
+- Prize money for cup runs; half of it goes into your transfer budget.
+- The coach **rotates the squad** for less important cup ties and explains it.
+- New **Cups** screen with every competition's rounds, ties, league-phase tables, top scorers and past finals. The Home screen shows your position in each competition.
+
+### Club history, alumni and the watchlist
+- **Club records:** all-time top-10 lists for appearances, goals, assists and clean sheets, record signing and record sale, biggest win and heaviest defeat, and a season-by-season table with a block chart of league finishes.
+- **Trophy cabinet** for every club.
+- **Alumni:** every player who has played for your club, with what he is doing now (his current club, or retired).
+- **Watchlist:** follow any player (current, former, or a transfer target) and keep track of where he plays and how he is doing. Your academy graduates playing elsewhere are listed automatically.
+- **Season review** after every season: how each of your competitions went, the board's verdict, awards, and the champions and cup winners across Europe.
+
+### Under the hood
+- The calendar spreads league, cup and European fixtures through the season without clashes or back-to-back matches, and squads tire across congested periods.
+- Save files are smaller (rounded numbers, compact player histories), and older saves are upgraded automatically: existing careers move into the new pyramid with their history rebuilt.
+- The transfer market can be filtered by country, division or "rest of Europe".
+
 ## v1.3 — Fatigue, morale & live substitutions
 
 Completes the squad-management requests from the v1.2 feedback: player fatigue and morale, so a whole season needs a real squad rather than the same eleven.

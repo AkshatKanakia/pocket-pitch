@@ -36,4 +36,41 @@ export const NAMES: Record<string, { first: string[]; last: string[] }> = {
     first: ['Rúben', 'Bernardo', 'Diogo', 'João', 'Rafael', 'Gonçalo', 'Nuno', 'Vitinha', 'Pedro', 'Francisco', 'António', 'Renato', 'Otávio', 'Nélson', 'Tiago', 'André', 'Ricardo', 'Fábio', 'Hélder', 'Mário'],
     last: ['Dias', 'Neves', 'Cancela', 'Leão', 'Guerreiro', 'Ramos', 'Mendes', 'Palhinha', 'Félix', 'Trincão', 'Semedo', 'Carvalho', 'Jota', 'Vieira', 'Inácio', 'Sanches', 'Horta', 'Pote', 'Tavares', 'Matos'],
   },
+  SCO: {
+    first: ['Callum', 'Ryan', 'Lewis', 'Andrew', 'Scott', 'Kieran', 'Stuart', 'Grant', 'Fraser', 'Lyndon', 'Billy', 'Kenny', 'Jamie', 'Craig', 'Ross', 'Euan', 'Gregor', 'Calvin', 'Lennon', 'Nathan'],
+    last: ['McGregor', 'Robertson', 'Fraser', 'Campbell', 'McKenna', 'Doig', 'Shankland', 'Ferguson', 'McTominay', 'Gilmour', 'Christie', 'Hendry', 'Armstrong', 'Patterson', 'McLean', 'Souttar', 'Tierney', 'Hanley', 'Dykes', 'Adams', 'Crawford', 'Muir'],
+  },
+  TUR: {
+    first: ['Arda', 'Kerem', 'Hakan', 'Ferdi', 'Orkun', 'Barış', 'Kenan', 'Merih', 'Ozan', 'Cengiz', 'Yusuf', 'Emre', 'Abdülkerim', 'Semih', 'Uğurcan', 'Zeki', 'İrfan', 'Mert', 'Salih', 'Okay'],
+    last: ['Yılmaz', 'Kaya', 'Demir', 'Şahin', 'Çelik', 'Aydın', 'Öztürk', 'Arslan', 'Doğan', 'Kılıç', 'Aksoy', 'Kökçü', 'Ünder', 'Yazıcı', 'Bardakcı', 'Çakır', 'Kahveci', 'Akgün', 'Ayhan', 'Toprak'],
+  },
+  GRE: {
+    first: ['Giorgos', 'Kostas', 'Dimitris', 'Nikos', 'Vangelis', 'Anastasios', 'Christos', 'Petros', 'Manolis', 'Fotis', 'Tasos', 'Giannis', 'Lazaros', 'Odysseas', 'Andreas'],
+    last: ['Papadopoulos', 'Mavropanos', 'Bakasetas', 'Pelkas', 'Tzolis', 'Masouras', 'Vlachodimos', 'Siopis', 'Karetsas', 'Kourbelis', 'Zafeiris', 'Mantalos', 'Giakoumakis', 'Douvikas', 'Koulierakis'],
+  },
+  SLA: {
+    first: ['Luka', 'Marko', 'Ivan', 'Tomáš', 'Jakub', 'Piotr', 'Bartosz', 'Mateusz', 'Dušan', 'Nikola', 'Andriy', 'Oleksandr', 'Vladimír', 'Milan', 'Josip', 'Ante', 'Filip', 'Matej', 'Ondřej', 'Kamil', 'Viktor', 'Stefan'],
+    last: ['Novak', 'Kovač', 'Horvat', 'Petrović', 'Jovanović', 'Nowak', 'Kowalski', 'Wiśniewski', 'Dvořák', 'Svoboda', 'Hložek', 'Kovalenko', 'Shevchuk', 'Bondar', 'Marić', 'Babić', 'Šimić', 'Zieliński', 'Lewandowicz', 'Krejčí', 'Stanković', 'Ilić', 'Tkachenko', 'Hrubý'],
+  },
+  NOR: {
+    first: ['Erling', 'Martin', 'Sander', 'Kristoffer', 'Mikkel', 'Rasmus', 'Viktor', 'Jens', 'Emil', 'Anders', 'Oscar', 'Isak', 'Gustav', 'Hugo', 'Magnus', 'Jonas', 'Frederik', 'Aron', 'Hákon', 'Elias'],
+    last: ['Hansen', 'Johansen', 'Larsen', 'Nielsen', 'Andersson', 'Lindqvist', 'Berg', 'Strand', 'Holm', 'Dahl', 'Eriksen', 'Høiland', 'Sørloth', 'Kristiansen', 'Gudmundsson', 'Bjarnason', 'Lindelöf', 'Forsberg', 'Nygaard', 'Wind'],
+  },
+  HUN: {
+    first: ['Dominik', 'Roland', 'Milos', 'Barnabás', 'Willi', 'Attila', 'Péter', 'Bendegúz', 'Zsolt', 'Ádám', 'Loïc', 'Kevin', 'Dániel', 'Márton'],
+    last: ['Szabó', 'Nagy', 'Tóth', 'Kovács', 'Varga', 'Horváth', 'Kerkez', 'Sallai', 'Szoboszlai', 'Gulácsi', 'Orbán', 'Kalmár', 'Styles', 'Bolla'],
+  },
+  ROU: {
+    first: ['Ianis', 'Răzvan', 'Nicolae', 'Radu', 'Florin', 'Andrei', 'Denis', 'Valentin', 'Dennis', 'Darius', 'Ștefan', 'Marius', 'Alexandru', 'Bogdan'],
+    last: ['Popescu', 'Ionescu', 'Stanciu', 'Drăgușin', 'Mihăilă', 'Man', 'Marin', 'Rațiu', 'Burcă', 'Hagi', 'Coman', 'Olaru', 'Sorescu', 'Moldovan'],
+  },
+  ISR: {
+    first: ['Eran', 'Manor', 'Oscar', 'Dor', 'Liel', 'Eli', 'Shon', 'Gavriel', 'Tai', 'Omer', 'Yonatan', 'Idan', 'Roy', 'Neta'],
+    last: ['Zahavi', 'Solomon', 'Gloukh', 'Peretz', 'Abada', 'Dasa', 'Weissman', 'Kanichowsky', 'Baribo', 'Haziza', 'Revivo', 'Azoulay', 'Levi', 'Mizrahi'],
+  },
+};
+/** Countries without their own pool borrow a neighbour's. */
+export const NAME_ALIAS: Record<string, string> = {
+  IRL: 'SCO', AZE: 'TUR', KAZ: 'TUR', CYP: 'GRE', CZE: 'SLA', POL: 'SLA', SVK: 'SLA', SVN: 'SLA', CRO: 'SLA', SRB: 'SLA', UKR: 'SLA', BUL: 'SLA',
+  DEN: 'NOR', SWE: 'NOR', ISL: 'NOR', BEL: 'NED', AUT: 'GER', SUI: 'GER',
 };

@@ -1,4 +1,4 @@
-import type { Attrs, Club, Lineup, Manager, Player, Pos, World } from './types';
+import type { Attrs, Club, League, Lineup, Manager, Player, Pos, World } from './types';
 
 // ---------- RNG ----------
 export class Rng {
@@ -96,8 +96,28 @@ export function posFit(player: Pos, slot: Pos): number {
 }
 
 // ---------- World helpers ----------
+/**
+ * Squads are looked up thousands of times a day, so players are indexed by club. The index is rebuilt whenever a
+ * player is created, deleted or changes club (callers mark it dirty), and every lookup re-checks membership.
+ */
+let sqIndex: { w: World | null; ver: number; map: Map<number, Player[]> } = { w: null, ver: -1, map: new Map() };
+let sqVer = 0;
+export const dirtySquads = () => { sqVer++; };
+function squadIndex(w: World): Map<number, Player[]> {
+  if (sqIndex.w !== w || sqIndex.ver !== sqVer) {
+    const map = new Map<number, Player[]>();
+    for (const p of Object.values(w.players)) {
+      if (p.clubId == null) continue;
+      let a = map.get(p.clubId); if (!a) map.set(p.clubId, a = []);
+      a.push(p);
+    }
+    sqIndex = { w, ver: sqVer, map };
+  }
+  return sqIndex.map;
+}
 export const squadOf = (w: World, clubId: number): Player[] =>
-  Object.values(w.players).filter(p => p.clubId === clubId).sort((a, b) => POS_ORDER.indexOf(a.pos) - POS_ORDER.indexOf(b.pos) || b.ovr - a.ovr);
+  (squadIndex(w).get(clubId) ?? []).filter(p => p.clubId === clubId && w.players[p.id] === p)
+    .sort((a, b) => POS_ORDER.indexOf(a.pos) - POS_ORDER.indexOf(b.pos) || b.ovr - a.ovr);
 export const managerOf = (w: World, c: Club): Manager | null => (c.managerId != null ? w.managers[c.managerId] ?? null : null);
 
 /** Greedy best-fit lineup. `score` rates a player in a slot (default: rating × positional fit). */
@@ -138,6 +158,7 @@ export const conditionBonus = (p: Player) => -Math.max(0, 85 - fitnessOf(p)) * 0
 
 /** Returns a valid lineup for a club, replacing anyone who is injured, suspended or no longer at the club. */
 export function getLineup(w: World, club: Club): Lineup {
+  if (club.squadless) return { formation: '4-4-2', starters: [], bench: [] };
   const squad = availableSquad(w, club.id);
   const mgr = managerOf(w, club);
   const formation = club.lineup?.formation ?? mgr?.formation ?? '4-4-2';
@@ -178,6 +199,7 @@ export function shapeOf(formation: string): { att: number; def: number } {
 }
 export interface Strength { att: number; mid: number; def: number; ovr: number }
 export function teamStrength(w: World, club: Club, lu: Lineup): Strength {
+  if (club.squadless) { const l = clubLevel(club.rep) - 1; return { att: l, mid: l, def: l, ovr: l }; }
   const slots = FORMATIONS[lu.formation] ?? FORMATIONS['4-4-2'];
   const sum = [0, 0, 0]; const ws = [0, 0, 0]; let tot = 0; let n = 0;
   lu.starters.forEach((id, i) => {
@@ -224,29 +246,81 @@ export function money(v: number): string {
 }
 
 // ---------- Calendar ----------
-export const SEASON_LENGTH = 322;
+/** Day 0 is 1 July; the season ends in early June. */
+export const SEASON_LENGTH = 342;
 export function dateOf(season: number, day: number): Date { return new Date(season, 6, 1 + day); }
 export function fmtDate(season: number, day: number): string {
   return dateOf(season, day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
+export const shortDate = (season: number, day: number) => dateOf(season, day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+/** Day of the first Saturday on or after 12 August: week 0 of the league calendar. */
+export function sat0(season: number): number { const dow = dateOf(season, 42).getDay(); return 42 + ((6 - dow + 7) % 7); }
+/** Saturday of league week k (k = -1 is the weekend before the season starts). Add 1 for Sunday, 3 Tue, 4 Wed, 5 Thu. */
+export const wk = (season: number, k: number) => sat0(season) + 7 * k;
 export const windowOpen = (day: number) => day <= 61 || (day >= 184 && day <= 214);
 export const seasonLabel = (season: number) => `${season}/${String((season + 1) % 100).padStart(2, '0')}`;
 /** A day counter that keeps increasing across seasons (used for cool-downs). */
 export const absDay = (w: World) => w.season * 400 + w.day;
 export const contractText = (end: number) => `Jun ${end + 1}`;
 
+// ---------- Leagues & clubs ----------
+export const leagueOf = (w: World, c: Club): League => w.leagues[c.leagueId];
+/** Clubs in a playable division (the user can only manage these). */
+export const isPro = (w: World, c: Club) => leagueOf(w, c).kind === 'pro';
+export const proLeagues = (w: World) => w.leagues.filter(l => l.kind === 'pro');
+export const countryLeagues = (w: World, nat: string) => w.leagues.filter(l => l.kind === 'pro' && l.nat === nat).sort((a, b) => a.tier - b.tier);
+export const COUNTRIES = ['ENG', 'ESP', 'GER', 'ITA', 'FRA'];
+export const COUNTRY_NAME: Record<string, string> = { ENG: 'England', ESP: 'Spain', GER: 'Germany', ITA: 'Italy', FRA: 'France' };
+/** Typical player rating for a club of this reputation (rep 90 ≈ 84, rep 65 ≈ 73, rep 30 ≈ 59). */
+export const clubLevel = (rep: number) => 46 + rep * 0.42;
+export const stars = (rep: number) => clamp(Math.round((rep - 20) / 15), 1, 5);
+
 // ---------- Board & finances ----------
 /** The board's baseline transfer allocation for a club of this reputation. */
-export const baseBudget = (rep: number) => Math.max(1_000_000, Math.round(3_000_000 * Math.pow(1.117, rep - 65) / 500_000) * 500_000);
+export const baseBudget = (rep: number) => Math.max(100_000, Math.round(3_000_000 * Math.pow(1.117, rep - 65) / 100_000) * 100_000);
 export function setExpectations(w: World) {
   for (const lg of w.leagues) lg.clubIds.slice().sort((a, b) => w.clubs[b].rep - w.clubs[a].rep).forEach((id, i) => { w.clubs[id].expect = i + 1; });
 }
-export function expectText(pos: number, size: number): string {
-  if (pos === 1) return 'win the league';
-  if (pos <= 4) return 'finish in the top four';
-  if (pos <= 7) return 'push for the European places';
+/** Promotion and relegation places of a division: [automatic up, play-off up (inclusive range), relegated count]. */
+export interface Zones { up: number; poFrom: number; poTo: number; down: number; downPo: number }
+export function zones(w: World, lg: League): Zones {
+  const n = lg.clubIds.length;
+  const z: Zones = { up: 0, poFrom: 0, poTo: 0, down: 0, downPo: 0 };
+  const key = `${lg.nat}${lg.tier}`;
+  const last = Math.max(...countryLeagues(w, lg.nat).map(l => l.tier));
+  switch (key) {
+    case 'ENG1': z.down = 3; break;
+    case 'ENG2': z.up = 2; z.poFrom = 3; z.poTo = 6; z.down = 3; break;
+    case 'ENG3': z.up = 2; z.poFrom = 3; z.poTo = 6; z.down = 4; break;
+    case 'ENG4': z.up = 3; z.poFrom = 4; z.poTo = 7; z.down = 2; break;
+    case 'ESP1': z.down = 3; break;
+    case 'ESP2': z.up = 2; z.poFrom = 3; z.poTo = 6; z.down = 4; break;
+    case 'GER1': z.down = 2; z.downPo = 1; break;
+    case 'GER2': z.up = 2; z.poFrom = 3; z.poTo = 3; z.down = 2; z.downPo = 1; break;
+    case 'GER3': z.up = 2; z.poFrom = 3; z.poTo = 3; z.down = 4; break;
+    case 'ITA1': z.down = 3; break;
+    case 'ITA2': z.up = 2; z.poFrom = 3; z.poTo = 8; z.down = 3; z.downPo = 2; break;
+    case 'FRA1': z.down = 2; z.downPo = 1; break;
+    case 'FRA2': z.up = 2; z.poFrom = 3; z.poTo = 5; z.down = 2; break;
+  }
+  if (lg.tier === last && z.down === 0) z.down = 2;
+  void n;
+  return z;
+}
+export function expectText(w: World, c: Club): string {
+  const lg = leagueOf(w, c), pos = c.expect, size = lg.clubIds.length, z = zones(w, lg);
+  if (lg.tier === 1) {
+    if (pos === 1) return 'win the league';
+    if (pos <= 4) return 'finish in the top four';
+    if (pos <= 7) return 'push for the European places';
+    if (pos <= Math.ceil(size / 2)) return 'finish in the top half';
+    if (pos <= size - z.down - z.downPo - 2) return 'a safe mid-table finish';
+    return 'avoid relegation';
+  }
+  if (pos <= z.up) return 'win promotion';
+  if (pos <= Math.max(z.poTo, z.up + 2)) return 'reach the play-offs';
   if (pos <= Math.ceil(size / 2)) return 'finish in the top half';
-  if (pos <= size - 4) return 'a safe mid-table finish';
-  return 'stay out of the bottom three';
+  if (pos <= size - z.down - z.downPo - 2) return 'a safe mid-table finish';
+  return 'avoid relegation';
 }
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;

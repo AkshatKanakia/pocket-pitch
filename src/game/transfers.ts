@@ -1,5 +1,5 @@
-import { POS_GROUP, Rng, SEASON_LENGTH, absDay, calcWage, clamp, money, squadOf, windowOpen } from './core';
-import { assignNumbers, clubLevel, makeManager, preferredYears } from './generate';
+import { POS_GROUP, Rng, SEASON_LENGTH, absDay, calcWage, clamp, clubLevel, dirtySquads, money, squadOf, windowOpen } from './core';
+import { assignNumbers, makeManager, preferredYears } from './generate';
 import type { Club, Manager, News, Player, World } from './types';
 
 export interface Result { ok: boolean; msg: string }
@@ -63,7 +63,26 @@ export function transferPlayer(w: World, p: Player, to: number | null, fee: numb
   if (from != null) w.clubs[from].budget += Math.round(fee * REINVEST);
   if (to != null) w.clubs[to].budget -= fee;
   p.clubId = to; p.cur.clubId = to; p.num = 0;
+  dirtySquads();
   if (to != null && to !== from) p.morale = 75; // a fresh start
+  // club records: record signing and record sale
+  if (fee > 0 && to != null && from != null) {
+    const buyer = w.clubs[to].records ?? (w.clubs[to].records = {}), seller = w.clubs[from].records ?? (w.clubs[from].records = {});
+    if (!buyer.buy || fee > buyer.buy.fee) buyer.buy = { pid: p.id, name: p.name, fee, season: w.season, club: from };
+    if (!seller.sale || fee > seller.sale.fee) seller.sale = { pid: p.id, name: p.name, fee, season: w.season, club: to };
+  }
+  if (from != null && from !== to && p.cur.apps + (p.cur.capps ?? 0) > 0) {
+    // bank this season's games for the old club before he leaves
+    const c = w.clubs[from];
+    if (c.ledger) {
+      const l = c.ledger[p.id] ?? (c.ledger[p.id] = { name: p.name, pos: p.pos, nat: p.nat, apps: 0, goals: 0, assists: 0, cs: 0, first: w.season, last: w.season, trophies: 0 });
+      l.apps += p.cur.apps + (p.cur.capps ?? 0); l.goals += p.cur.goals + (p.cur.cgoals ?? 0); l.assists += p.cur.assists + (p.cur.cassists ?? 0); l.cs += p.cur.cs;
+      l.first = Math.min(l.first, w.season); l.last = w.season;
+      if (p.academy === from) l.academy = true;
+    }
+    p.history.push({ ...p.cur, clubId: from, ovr: p.ovr });
+    p.cur = { season: w.season, clubId: to, apps: 0, goals: 0, assists: 0, cs: 0, ratingSum: 0, ovr0: p.ovr, yellows: p.cur.yellows, reds: p.cur.reds };
+  }
   if (to != null) {
     p.wage = wage ?? roundWage(Math.max(p.wage, calcWage(p.value)));
     p.contractEnd = contractEndFor(w, years ?? preferredYears(p.age));
@@ -78,6 +97,12 @@ export function transferPlayer(w: World, p: Player, to: number | null, fee: numb
 
 // ---------- Interest ----------
 export const LEAGUE_APPEAL: Record<string, number> = { ENG: 92, ESP: 88, ITA: 82, GER: 80, FRA: 74 };
+/** How attractive a division is to players: top flights first, each tier below is a big step down. */
+export const leagueAppeal = (w: World, leagueId: number) => {
+  const lg = w.leagues[leagueId];
+  if (lg.kind === 'foreign') return 45 + Math.max(0, w.clubs[lg.clubIds[0]]?.rep - 60) * 0.8;
+  return clamp((LEAGUE_APPEAL[lg.nat] ?? 70) - (lg.tier - 1) * 22, 5, 100);
+};
 export interface Factor { label: string; score: number; weight: number }
 export interface Interest { total: number; label: string; tone: 'good' | 'ok' | 'bad'; factors: Factor[]; notes: string[] }
 export interface InterestCtx { clubId: number; squad: Player[]; teamAvg: number }
@@ -104,12 +129,12 @@ export function playerInterest(w: World, p: Player, ctx: InterestCtx): Interest 
   const better = ctx.squad.filter(q => q.id !== p.id && POS_GROUP[q.pos] === grp && q.ovr > p.ovr + 1).length;
   const playing = better < slots ? 100 - better * 10 : clamp(55 - (better - slots + 1) * 22, 0, 55);
   const factors: Factor[] = [
-    { label: 'Club prestige', score: clamp((c.rep - 58) / 36 * 100, 0, 100), weight: 0.24 },
+    { label: 'Club prestige', score: clamp((c.rep - 25) / 70 * 100, 0, 100), weight: 0.24 },
     { label: 'Squad quality', score: clamp(50 + (ctx.teamAvg - p.ovr) * 6, 0, 100), weight: 0.18 },
     { label: 'Playing time', score: playing, weight: 0.22 },
     { label: 'City', score: c.appeal, weight: 0.12 },
     { label: 'History', score: clamp(c.titles * 3 + c.trophies.length * 8, 0, 100), weight: 0.12 },
-    { label: 'League', score: LEAGUE_APPEAL[lg.nat] ?? 75, weight: 0.12 },
+    { label: 'League', score: leagueAppeal(w, c.leagueId), weight: 0.12 },
   ];
   let total = factors.reduce((s, f) => s + f.score * f.weight, 0);
   const notes: string[] = [];
@@ -249,7 +274,7 @@ export function seekOffers(w: World, p: Player): Offer[] {
   const quality = Math.max(p.ovr, p.age < 24 ? (p.ovr + p.pot) / 2 : p.ovr);
   const yl = yearsLeft(w, p);
   const val = p.value * (yl <= 0 ? 0.55 : yl === 1 ? 0.85 : 1);
-  const cands = w.clubs.filter(c => c.id !== p.clubId && !isBlocked(w, `sell:${p.id}:${c.id}`) && c.budget >= val * 0.75
+  const cands = w.clubs.filter(c => !c.squadless && c.id !== p.clubId && !isBlocked(w, `sell:${p.id}:${c.id}`) && c.budget >= val * 0.75
     && clubLevel(c.rep) <= quality + 6 && clubLevel(c.rep) >= quality - 10 && squadOf(w, c.id).length < 28);
   const n = Math.min(cands.length, p.age > 32 ? r.int(0, 1) : r.int(0, 3));
   const out: Offer[] = [];
@@ -340,7 +365,7 @@ export function seekManagerOffers(w: World, m: Manager): Offer[] {
   const cands = w.clubs.filter(c => {
     if (c.id === m.clubId) return false;
     const cur = c.managerId != null ? w.managers[c.managerId] : null;
-    return (!cur || cur.rating < m.rating - 2) && c.budget > m.wage * 20;
+    return !c.squadless && (!cur || cur.rating < m.rating - 2) && c.budget > m.wage * 20;
   });
   const n = Math.min(cands.length, r.int(0, 2));
   const out: Offer[] = [];
@@ -363,17 +388,17 @@ export function acceptManagerOffer(w: World, m: Manager, o: Offer): Result {
 // ---------- AI activity ----------
 export function aiDaily(w: World, r: Rng) {
   for (const c of w.clubs) {
-    if (c.managerId != null || c.id === w.userClubId) continue;
+    if (c.managerId != null || c.id === w.userClubId || c.squadless) continue;
     const free = Object.values(w.managers).filter(m => m.clubId == null).sort((a, b) => b.rating - a.rating);
-    const m = free.find(x => x.rating <= 46 + c.rep * 0.5) ?? free[free.length - 1] ?? makeManager(w, r, w.leagues[c.leagueId].nat, 30 + c.rep * 0.5, null);
+    const m = free.find(x => x.rating <= 46 + c.rep * 0.5) ?? makeManager(w, r, w.leagues[c.leagueId].nat, 36 + c.rep * 0.5 + r.gauss() * 3, null);
     setManager(w, c, m);
-    addNews(w, 'transfer', `${c.name} appoint ${m.name} as manager.`);
+    if (w.leagues[c.leagueId].tier === 1 || c.leagueId === w.clubs[w.userClubId]?.leagueId) addNews(w, 'transfer', `${c.name} appoint ${m.name} as manager.`);
   }
   if (!windowOpen(w.day)) return;
   const all = Object.values(w.players);
-  for (let k = 0; k < 2; k++) {
-    const buyer = r.pick(w.clubs);
-    if (buyer.id === w.userClubId) continue;
+  const buyers = w.clubs.filter(c => !c.squadless && c.id !== w.userClubId);
+  for (let k = 0; k < 4; k++) {
+    const buyer = r.pick(buyers);
     const squad = squadOf(w, buyer.id);
     if (squad.length >= 27) continue;
     const pos = r.pick(squad).pos;
@@ -385,7 +410,8 @@ export function aiDaily(w: World, r: Rng) {
     const from = p.clubId != null ? w.clubs[p.clubId] : null;
     const fee = from ? askingPrice(w, p) : 0;
     transferPlayer(w, p, buyer.id, fee);
-    addNews(w, 'transfer', from ? `${buyer.name} sign ${p.name} (${p.pos}, ${p.ovr}) from ${from.name} for ${money(fee)}.` : `${buyer.name} sign free agent ${p.name} (${p.pos}, ${p.ovr}).`);
+    const notable = fee >= 15_000_000 || p.ovr >= 80 || w.watch.includes(p.id) || from?.id === w.userClubId || w.clubs[buyer.id].leagueId === w.clubs[w.userClubId]?.leagueId;
+    if (notable) addNews(w, 'transfer', from ? `${buyer.name} sign ${p.name} (${p.pos}, ${p.ovr}) from ${from.name} for ${money(fee)}.` : `${buyer.name} sign free agent ${p.name} (${p.pos}, ${p.ovr}).`);
     const now = squadOf(w, buyer.id);
     if (now.length > 25) {
       const worst = now.filter(q => q.pos === pos).sort((a, b) => a.ovr - b.ovr)[0];

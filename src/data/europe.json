@@ -1,0 +1,222 @@
+[
+  {
+    "name": "Portugal", "country": "Portugal", "nat": "POR", "tier": 1,
+    "clubs": [
+      {"name": "SL Tejo", "short": "TEJ", "colors": ["#9f1239", "#111827"], "rep": 79, "appeal": 69},
+      {"name": "FC Douro", "short": "DOU", "colors": ["#9f1239", "#dc2626"], "rep": 76, "appeal": 68},
+      {"name": "SC Minho", "short": "MNH", "colors": ["#be185d", "#1e3a8a"], "rep": 72, "appeal": 75},
+      {"name": "CD Mondego", "short": "MND", "colors": ["#0f766e", "#1e3a8a"], "rep": 67, "appeal": 73},
+      {"name": "Atlético Alentejo", "short": "ALE", "colors": ["#111827", "#ffffff"], "rep": 62, "appeal": 55},
+      {"name": "Estrela do Algarve", "short": "ALG", "colors": ["#9f1239", "#dc2626"], "rep": 59, "appeal": 80}
+    ]
+  },
+  {
+    "name": "Netherlands", "country": "Netherlands", "nat": "NED", "tier": 1,
+    "clubs": [
+      {"name": "AFC Amstel", "short": "AMS", "colors": ["#0f766e", "#ffffff"], "rep": 77, "appeal": 68},
+      {"name": "SC Veluwe", "short": "VLU", "colors": ["#15803d", "#dc2626"], "rep": 74, "appeal": 67},
+      {"name": "FC Brabantia", "short": "BAB", "colors": ["#0ea5e9", "#dc2626"], "rep": 71, "appeal": 63},
+      {"name": "VV Zeeland", "short": "ZEE", "colors": ["#2563eb", "#f8fafc"], "rep": 65, "appeal": 46},
+      {"name": "SBV Drenthe", "short": "DRE", "colors": ["#b91c1c", "#facc15"], "rep": 61, "appeal": 69},
+      {"name": "Achterhoek FC", "short": "ACH", "colors": ["#1e3a8a", "#ffffff"], "rep": 58, "appeal": 65}
+    ]
+  },
+  {
+    "name": "Turkey", "country": "Turkey", "nat": "TUR", "tier": 1,
+    "clubs": [
+      {"name": "Boğaziçi SK", "short": "BOG", "colors": ["#ea580c", "#1e3a8a"], "rep": 73, "appeal": 50},
+      {"name": "Haliç Spor", "short": "HAL", "colors": ["#6b21a8", "#facc15"], "rep": 71, "appeal": 50},
+      {"name": "Anadolu Gücü", "short": "ANA", "colors": ["#0f766e", "#111827"], "rep": 68, "appeal": 50},
+      {"name": "Ege SK", "short": "EGE", "colors": ["#1d4ed8", "#dc2626"], "rep": 63, "appeal": 63},
+      {"name": "Karadeniz FK", "short": "KAR", "colors": ["#365314", "#dc2626"], "rep": 59, "appeal": 78}
+    ]
+  },
+  {
+    "name": "Belgium", "country": "Belgium", "nat": "BEL", "tier": 1,
+    "clubs": [
+      {"name": "RSC Schelde", "short": "SCE", "colors": ["#0ea5e9", "#dc2626"], "rep": 71, "appeal": 51},
+      {"name": "KAA Leie", "short": "LEI", "colors": ["#6b21a8", "#111827"], "rep": 68, "appeal": 66},
+      {"name": "KV Kempen", "short": "KEM", "colors": ["#1d4ed8", "#ffffff"], "rep": 64, "appeal": 60},
+      {"name": "Royal Ardennes FC", "short": "AES", "colors": ["#2563eb", "#dc2626"], "rep": 60, "appeal": 68},
+      {"name": "Sporting Meuse", "short": "MUS", "colors": ["#be185d", "#ffffff"], "rep": 57, "appeal": 66}
+    ]
+  },
+  {
+    "name": "Scotland", "country": "Scotland", "nat": "SCO", "tier": 1,
+    "clubs": [
+      {"name": "Forth Rovers", "short": "FRT", "colors": ["#6b21a8", "#111827"], "rep": 69, "appeal": 49},
+      {"name": "Tay United", "short": "TAY", "colors": ["#0f766e", "#ffffff"], "rep": 67, "appeal": 66},
+      {"name": "Lothian Athletic", "short": "LOT", "colors": ["#365314", "#1e3a8a"], "rep": 57, "appeal": 65},
+      {"name": "Grampian FC", "short": "GAM", "colors": ["#1d4ed8", "#111827"], "rep": 54, "appeal": 48}
+    ]
+  },
+  {
+    "name": "Austria", "country": "Austria", "nat": "AUT", "tier": 1,
+    "clubs": [
+      {"name": "FC Salzach", "short": "SLZ", "colors": ["#1d4ed8", "#ffffff"], "rep": 67, "appeal": 46},
+      {"name": "SK Donau", "short": "DNA", "colors": ["#f8fafc", "#111827"], "rep": 63, "appeal": 61},
+      {"name": "SV Wachau", "short": "WAC", "colors": ["#b91c1c", "#dc2626"], "rep": 58, "appeal": 50},
+      {"name": "Tirol Athletik", "short": "TIR", "colors": ["#f59e0b", "#ffffff"], "rep": 54, "appeal": 80}
+    ]
+  },
+  {
+    "name": "Greece", "country": "Greece", "nat": "GRE", "tier": 1,
+    "clubs": [
+      {"name": "Olympos AO", "short": "OLY", "colors": ["#7f1d1d", "#ffffff"], "rep": 68, "appeal": 60},
+      {"name": "Attiki AE", "short": "ATT", "colors": ["#365314", "#111827"], "rep": 66, "appeal": 52},
+      {"name": "Kriti FC", "short": "KRI", "colors": ["#0891b2", "#dc2626"], "rep": 61, "appeal": 62},
+      {"name": "Aigaio FC", "short": "AIG", "colors": ["#7f1d1d", "#1e3a8a"], "rep": 56, "appeal": 74}
+    ]
+  },
+  {
+    "name": "Switzerland", "country": "Switzerland", "nat": "SUI", "tier": 1,
+    "clubs": [
+      {"name": "FC Aare", "short": "AAR", "colors": ["#0f766e", "#f8fafc"], "rep": 65, "appeal": 57},
+      {"name": "Léman Sports", "short": "LEM", "colors": ["#1e3a8a", "#ffffff"], "rep": 62, "appeal": 58},
+      {"name": "FC Limmat", "short": "LMM", "colors": ["#9f1239", "#dc2626"], "rep": 58, "appeal": 55},
+      {"name": "AC Ticino", "short": "TIC", "colors": ["#2563eb", "#111827"], "rep": 54, "appeal": 65}
+    ]
+  },
+  {
+    "name": "Czechia", "country": "Czechia", "nat": "CZE", "tier": 1,
+    "clubs": [
+      {"name": "SK Vltava", "short": "VLT", "colors": ["#be185d", "#facc15"], "rep": 65, "appeal": 69},
+      {"name": "FC Morava", "short": "MRA", "colors": ["#a16207", "#1e3a8a"], "rep": 62, "appeal": 76},
+      {"name": "FK Šumava", "short": "SUM", "colors": ["#0f766e", "#facc15"], "rep": 57, "appeal": 49},
+      {"name": "Krkonoše SK", "short": "KRK", "colors": ["#a16207", "#facc15"], "rep": 52, "appeal": 56}
+    ]
+  },
+  {
+    "name": "Denmark", "country": "Denmark", "nat": "DEN", "tier": 1,
+    "clubs": [
+      {"name": "Øresund BK", "short": "RES", "colors": ["#1d4ed8", "#111827"], "rep": 65, "appeal": 72},
+      {"name": "Limfjord FC", "short": "LMF", "colors": ["#a16207", "#1e3a8a"], "rep": 61, "appeal": 68},
+      {"name": "Fyn BK", "short": "FYN", "colors": ["#1e3a8a", "#111827"], "rep": 57, "appeal": 76},
+      {"name": "Gudenå IF", "short": "GUD", "colors": ["#f8fafc", "#facc15"], "rep": 53, "appeal": 45}
+    ]
+  },
+  {
+    "name": "Norway", "country": "Norway", "nat": "NOR", "tier": 1,
+    "clubs": [
+      {"name": "Lofoten FK", "short": "LOF", "colors": ["#15803d", "#1e3a8a"], "rep": 63, "appeal": 58},
+      {"name": "Trøndelag BK", "short": "TRN", "colors": ["#0f766e", "#dc2626"], "rep": 59, "appeal": 55},
+      {"name": "Vestland IF", "short": "VST", "colors": ["#b91c1c", "#facc15"], "rep": 55, "appeal": 45},
+      {"name": "Fjord IL", "short": "FJO", "colors": ["#16a34a", "#ffffff"], "rep": 51, "appeal": 50}
+    ]
+  },
+  {
+    "name": "Croatia", "country": "Croatia", "nat": "CRO", "tier": 1,
+    "clubs": [
+      {"name": "NK Jadran", "short": "JAD", "colors": ["#7f1d1d", "#ffffff"], "rep": 66, "appeal": 50},
+      {"name": "NK Drava", "short": "DRA", "colors": ["#ea580c", "#ffffff"], "rep": 61, "appeal": 67},
+      {"name": "HNK Dalmacija", "short": "DAL", "colors": ["#9f1239", "#dc2626"], "rep": 55, "appeal": 71}
+    ]
+  },
+  {
+    "name": "Serbia", "country": "Serbia", "nat": "SRB", "tier": 1,
+    "clubs": [
+      {"name": "FK Tisa", "short": "TIS", "colors": ["#facc15", "#1e3a8a"], "rep": 65, "appeal": 69},
+      {"name": "OFK Sava", "short": "SVA", "colors": ["#0f766e", "#f8fafc"], "rep": 60, "appeal": 71},
+      {"name": "FK Kopaonik", "short": "KOP", "colors": ["#b91c1c", "#ffffff"], "rep": 53, "appeal": 45}
+    ]
+  },
+  {
+    "name": "Ukraine", "country": "Ukraine", "nat": "UKR", "tier": 1,
+    "clubs": [
+      {"name": "FC Dnister", "short": "DNI", "colors": ["#facc15", "#111827"], "rep": 65, "appeal": 79},
+      {"name": "FC Stepova", "short": "SEP", "colors": ["#16a34a", "#dc2626"], "rep": 59, "appeal": 77},
+      {"name": "FC Siversk", "short": "SIV", "colors": ["#facc15", "#1e3a8a"], "rep": 53, "appeal": 51}
+    ]
+  },
+  {
+    "name": "Sweden", "country": "Sweden", "nat": "SWE", "tier": 1,
+    "clubs": [
+      {"name": "Mälaren IF", "short": "MLA", "colors": ["#f59e0b", "#dc2626"], "rep": 59, "appeal": 71},
+      {"name": "Norrland FF", "short": "NRR", "colors": ["#f8fafc", "#1e3a8a"], "rep": 56, "appeal": 63},
+      {"name": "Skåne IF", "short": "SKA", "colors": ["#facc15", "#111827"], "rep": 53, "appeal": 57},
+      {"name": "Dalarna BK", "short": "DLA", "colors": ["#9f1239", "#ffffff"], "rep": 50, "appeal": 59}
+    ]
+  },
+  {
+    "name": "Poland", "country": "Poland", "nat": "POL", "tier": 1,
+    "clubs": [
+      {"name": "KS Mazowsze", "short": "MAZ", "colors": ["#7f1d1d", "#ffffff"], "rep": 60, "appeal": 78},
+      {"name": "Tatry KS", "short": "TAT", "colors": ["#7f1d1d", "#f8fafc"], "rep": 57, "appeal": 59},
+      {"name": "KS Kaszuby", "short": "KAS", "colors": ["#dc2626", "#1e3a8a"], "rep": 53, "appeal": 61},
+      {"name": "Mazury FC", "short": "MZU", "colors": ["#1d4ed8", "#facc15"], "rep": 50, "appeal": 50}
+    ]
+  },
+  {
+    "name": "Hungary", "country": "Hungary", "nat": "HUN", "tier": 1,
+    "clubs": [
+      {"name": "Duna FC", "short": "DUA", "colors": ["#15803d", "#dc2626"], "rep": 58, "appeal": 78},
+      {"name": "Balaton SE", "short": "BAL", "colors": ["#16a34a", "#ffffff"], "rep": 51, "appeal": 52}
+    ]
+  },
+  {
+    "name": "Romania", "country": "Romania", "nat": "ROU", "tier": 1,
+    "clubs": [
+      {"name": "FC Carpați", "short": "CRP", "colors": ["#dc2626", "#f8fafc"], "rep": 57, "appeal": 66},
+      {"name": "CS Delta", "short": "DEL", "colors": ["#0f766e", "#facc15"], "rep": 51, "appeal": 64}
+    ]
+  },
+  {
+    "name": "Israel", "country": "Israel", "nat": "ISR", "tier": 1,
+    "clubs": [
+      {"name": "Hapoel Galil", "short": "GLI", "colors": ["#b91c1c", "#facc15"], "rep": 57, "appeal": 65},
+      {"name": "Maccabi Negev", "short": "NEG", "colors": ["#f59e0b", "#ffffff"], "rep": 52, "appeal": 71}
+    ]
+  },
+  {
+    "name": "Cyprus", "country": "Cyprus", "nat": "CYP", "tier": 1,
+    "clubs": [
+      {"name": "AE Troodos", "short": "TRO", "colors": ["#facc15", "#ffffff"], "rep": 56, "appeal": 58},
+      {"name": "Akamas FC", "short": "AKA", "colors": ["#6b21a8", "#111827"], "rep": 50, "appeal": 51}
+    ]
+  },
+  {
+    "name": "Slovakia", "country": "Slovakia", "nat": "SVK", "tier": 1,
+    "clubs": [
+      {"name": "MFK Váh", "short": "VAH", "colors": ["#f59e0b", "#facc15"], "rep": 53, "appeal": 71},
+      {"name": "FK Hron", "short": "HRO", "colors": ["#a16207", "#1e3a8a"], "rep": 48, "appeal": 61}
+    ]
+  },
+  {
+    "name": "Bulgaria", "country": "Bulgaria", "nat": "BUL", "tier": 1,
+    "clubs": [
+      {"name": "PFC Rodopi", "short": "ROD", "colors": ["#16a34a", "#dc2626"], "rep": 53, "appeal": 49},
+      {"name": "FC Rila", "short": "RIL", "colors": ["#2563eb", "#f8fafc"], "rep": 48, "appeal": 64}
+    ]
+  },
+  {
+    "name": "Slovenia", "country": "Slovenia", "nat": "SVN", "tier": 1,
+    "clubs": [
+      {"name": "NK Soča", "short": "SOC", "colors": ["#be185d", "#ffffff"], "rep": 51, "appeal": 53},
+      {"name": "NK Pohorje", "short": "POH", "colors": ["#0f766e", "#111827"], "rep": 46, "appeal": 72}
+    ]
+  },
+  {
+    "name": "Kazakhstan", "country": "Kazakhstan", "nat": "KAZ", "tier": 1,
+    "clubs": [
+      {"name": "FC Saryarka", "short": "SAR", "colors": ["#ea580c", "#f8fafc"], "rep": 49, "appeal": 53}
+    ]
+  },
+  {
+    "name": "Azerbaijan", "country": "Azerbaijan", "nat": "AZE", "tier": 1,
+    "clubs": [
+      {"name": "Abşeron FK", "short": "ABS", "colors": ["#111827", "#facc15"], "rep": 50, "appeal": 78}
+    ]
+  },
+  {
+    "name": "Ireland", "country": "Ireland", "nat": "IRL", "tier": 1,
+    "clubs": [
+      {"name": "Liffey Rovers", "short": "LIF", "colors": ["#1e3a8a", "#f8fafc"], "rep": 47, "appeal": 78}
+    ]
+  },
+  {
+    "name": "Iceland", "country": "Iceland", "nat": "ISL", "tier": 1,
+    "clubs": [
+      {"name": "Reykjanes IF", "short": "REY", "colors": ["#facc15", "#1e3a8a"], "rep": 45, "appeal": 60}
+    ]
+  }
+]
