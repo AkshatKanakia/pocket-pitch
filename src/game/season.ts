@@ -1,7 +1,8 @@
-import { COUNTRIES, FORMATIONS, POS_GROUP, Rng, SEASON_LENGTH, absDay, autoLineup, fitnessOf, moraleOf, baseBudget, calcOvr, calcValue, clamp, countryLeagues, dirtySquads, expectText, getLineup, isAvailable, keyAttrs, managerOf, money, ordinal, seasonLabel, sat0, setExpectations, squadOf } from './core';
+import { COUNTRIES, FORMATIONS, POS_GROUP, Rng, SEASON_LENGTH, absDay, autoLineup, devFactor, fitnessOf, moraleOf, baseBudget, calcOvr, calcValue, clamp, countryLeagues, dirtySquads, expectText, getLineup, isAvailable, keyAttrs, managerOf, money, ordinal, seasonLabel, sat0, setExpectations, squadOf } from './core';
+import { afterMatch, boardPatience } from './managers';
 import { prepareLineup } from './coach';
 import { FREE_AGENT_TARGET, addToLedger, assignNumbers, buildSquad, dropSquad, makeFreeAgent, makeYouth } from './generate';
-import { addNews, aiDaily, processContracts, roundWage, wageBill } from './transfers';
+import { addNews, aiDaily, freeAgentWeek, processContracts, roundWage, wageBill } from './transfers';
 import { advanceComps, compById, compStatus, createSeasonComps, decider, euroQualifiers, importance, movements, seasonCoefficients } from './comps';
 import { leagueFixtures } from './calendar';
 import { simPens, simulateScore, standings } from './sim';
@@ -38,14 +39,25 @@ export function migrateSeason(w: World) {
 }
 
 // ---------- Player development ----------
+/** Competition for places: a young player with a rival of similar quality in his position trains harder (+25%). */
+function rivalry(w: World, p: Player): number {
+  if (p.clubId == null) return 1;
+  return squadOf(w, p.clubId).some(q => q.id !== p.id && q.pos === p.pos && Math.abs(q.ovr - p.ovr) <= 3) ? 1.25 : 1;
+}
 const ageFactor = (age: number) => (age <= 19 ? 2 : age <= 21 ? 1.6 : age <= 23 ? 1.25 : age <= 26 ? 0.8 : age <= 29 ? 0.4 : 0);
-const gapFactor = (p: Player) => clamp((p.pot - p.ovr) / 5, 0.3, 1.5);
-/** XP from one match: only good performances count, and young players with headroom learn fastest. */
-export const matchXp = (p: Player, rating: number) => 12 * ageFactor(p.age) * clamp((rating - 5.8) / 1.2, 0, 2) * gapFactor(p);
+const gapFactor = (p: Player) => clamp((p.pot - p.ovr) / 6, 0.3, 1.2);
+/**
+ * XP from one match: only good performances count, and young players with headroom learn fastest. `dev` is the
+ * club's development factor (the manager's youth development, 0.8-1.2). A top prospect playing every week gains
+ * about 5-7 OVR a season; v2.0 gave twice as much, so raw youngsters became stars within months.
+ */
+export const matchXp = (p: Player, rating: number, dev = 1) => 6.5 * ageFactor(p.age) * clamp((rating - 5.8) / 1.2, 0, 2) * gapFactor(p) * dev;
 /** A small weekly amount from training so unused youngsters still creep forward, much slower than playing. */
-export const trainingXp = (p: Player) => (p.age <= 23 ? 1.2 * ageFactor(p.age) * gapFactor(p) : 0);
-/** Expected XP per match at a 7.0 rating, used to show the player's growth speed. */
-export const growthRate = (p: Player) => (p.ovr >= p.pot ? 0 : matchXp(p, 7));
+export const trainingXp = (p: Player, dev = 1) => (p.age <= 23 ? 1.2 * ageFactor(p.age) * gapFactor(p) * dev : 0);
+/** XP needed for the next point of OVR: the last steps towards world class are the hardest. */
+export const levelCost = (ovr: number) => 100 * (1 + Math.max(0, ovr - 75) * 0.05);
+/** Expected OVR gained per match at a 7.0 rating, scaled to 100 XP per point, used to show the player's growth speed. */
+export const growthRate = (p: Player) => (p.ovr >= p.pot ? 0 : matchXp(p, 7) * 100 / levelCost(p.ovr));
 
 function levelUp(p: Player) {
   const keys = keyAttrs(p.pos);
@@ -62,8 +74,8 @@ function levelUp(p: Player) {
 export function gainXp(w: World, p: Player, amount: number) {
   if (p.ovr >= p.pot) { p.xp = 0; return; }
   p.xp += amount;
-  while (p.xp >= 100 && p.ovr < p.pot) {
-    p.xp -= 100;
+  while (p.xp >= levelCost(p.ovr) && p.ovr < p.pot) {
+    p.xp -= levelCost(p.ovr);
     levelUp(p);
     if (p.clubId === w.userClubId) addNews(w, 'info', `📈 ${p.name} has improved to ${p.ovr} OVR.`);
   }
@@ -76,11 +88,15 @@ const MODERATE = ['Torn hamstring', 'Sprained ankle', 'Knee ligament strain', 'B
 const SERIOUS = ['Broken leg', 'Cruciate ligament injury', 'Torn calf muscle', 'Fractured foot', 'Achilles injury'];
 export const durationText = (days: number) => (days < 14 ? `${days} days` : `${Math.round(days / 7)} weeks`);
 /** Chance of picking up an injury in a match: weaker, older players break down more often. */
-const injuryChance = (p: Player) => 0.034 * (1 + (70 - p.attrs.phy) / 60) * (p.age >= 31 ? 1.3 : 1) * (fitnessOf(p) < 80 ? 1 + (80 - fitnessOf(p)) / 30 : 1);
+const injuryChance = (p: Player) => 0.034 * (p.pos === 'GK' ? 0.4 : 1) * (1 + (70 - Math.max(p.attrs.phy, p.pos === 'GK' ? 70 : 0)) / 60) * (p.age >= 31 ? 1.3 : 1) * (fitnessOf(p) < 80 ? 1 + (80 - fitnessOf(p)) / 30 : 1);
 /** Running load per position: wide players and midfielders cover the most ground. */
 const WORKLOAD: Record<Pos, number> = { GK: -12, CB: 3, LB: 8, RB: 8, DM: 6, CM: 8, AM: 6, LW: 7, RW: 7, ST: 5 };
-/** Fitness used by a full match: stronger, younger players tire less. */
-export const matchCost = (p: Player, slot: Pos) => (22 + WORKLOAD[slot]) * (1.25 - p.attrs.phy / 200) * (p.age >= 30 ? 1.1 : 1);
+/**
+ * Fitness used by a full match: stronger, younger players tire less. A weekly match is now sustainable for almost
+ * everyone, so first-choice players play most games and rotation comes from congested weeks, form and close rivals
+ * (v2.0 drained ~27% a game and the best midfielders started barely half the league season).
+ */
+export const matchCost = (p: Player, slot: Pos) => (17 + WORKLOAD[slot] * 0.8) * (1.25 - p.attrs.phy / 200) * (p.age >= 30 ? 1.1 : 1);
 /** Fitness regained per day. */
 export const dailyRecovery = (p: Player) => 2 + p.attrs.phy * 0.012 - (p.age >= 30 ? 0.6 : 0);
 
@@ -88,7 +104,7 @@ export function injure(w: World, p: Player, r: Rng, where = 'in the match') {
   const roll = r.next();
   const [type, days] = roll < 0.55 ? [r.pick(MINOR), r.int(5, 14)] : roll < 0.88 ? [r.pick(MODERATE), r.int(15, 45)] : [r.pick(SERIOUS), r.int(50, 160)];
   p.injury = { type, until: absDay(w) + days };
-  if (p.clubId === w.userClubId) addNews(w, 'info', `🚑 ${p.name} picked up a ${type.toLowerCase()} ${where} — out for about ${durationText(days)}.`);
+  if (p.clubId === w.userClubId) addNews(w, 'info', `🚑 ${p.name} picked up ${/^[aeiou]/i.test(type) ? 'an' : 'a'} ${type.toLowerCase()} ${where} — out for about ${durationText(days)}.`);
 }
 
 export interface CardEvent { id: number; yellows: number; red: boolean }
@@ -218,26 +234,31 @@ export function finalizeMatch(w: World, f: Fixture, hg: number, ag: number, even
         applyCard(w, p, yellow && league, second || straight, second, r);
       });
     }
-    // form and development (substitutes learn at half speed)
+    // form and development (substitutes learn at half speed; good coaches bring young players on faster)
+    const dev = devFactor(m);
     for (const [id, rt] of ratings) {
       const p = w.players[id];
       p.form = [...(p.form ?? []), Math.round(rt * 10) / 10].slice(-5);
-      gainXp(w, p, matchXp(p, rt) * (starterIds.includes(id) ? 1 : 0.5));
+      gainXp(w, p, matchXp(p, rt, dev) * (starterIds.includes(id) ? 1 : 0.5));
     }
     // morale: players want minutes in line with their standing in the squad, and enjoy good games and wins
     const squad = squadOf(w, club.id);
     const key = new Set(autoLineup(squad, lu.formation).starters);
     const rotation = new Set(squad.filter(p => !key.has(p.id)).sort((a, b) => b.ovr - a.ovr).slice(0, 7).map(p => p.id));
     const weight = league ? 1 : 0.5;
+    // a motivator lifts everyone who played; a strong leader softens the blow for those left out
+    const lift = m ? (m.mot - 60) * 0.02 : -0.4, sting = m ? clamp(1.25 - m.lead / 200, 0.75, 1.15) : 1.2;
     for (const p of squad) {
       const before = moraleOf(p);
       let d: number;
-      if (ratings.has(p.id)) d = 1.2 + (ratings.get(p.id)! - 6.6) * 2 + (gf > ga ? 1.5 : gf < ga ? -1.5 : 0);
+      if (ratings.has(p.id)) d = 1.2 + lift + (ratings.get(p.id)! - 6.6) * 2 + (gf > ga ? 1.5 : gf < ga ? -1.5 : 0);
       else if (!isAvailable(w, p)) d = 0;
-      else d = (key.has(p.id) ? -3.5 : rotation.has(p.id) ? -1 : -0.3) * weight;
+      else d = (key.has(p.id) ? -3.5 : rotation.has(p.id) ? -1 : -0.3) * weight * sting;
       p.morale = clamp(before + d, 5, 100);
       if (club.id === w.userClubId && before >= 30 && p.morale < 30) addNews(w, 'info', `😠 ${p.name} is unhappy with his situation at the club. Give him some games or he may want to leave.`);
     }
+    afterMatch(w, club, gf, ga, squad.filter(p => moraleOf(p) < 35).length);
+    if (club.id === w.userClubId && m && m.room != null && m.room < 30 && (m.games ?? 0) % 6 === 0) addNews(w, 'info', `⚠️ The players are turning against ${m.name}. The dressing room is close to lost.`);
     if (club.id === w.userClubId) club.userEdited = false;
   }
 }
@@ -296,16 +317,26 @@ export function simDay(w: World) {
   }
   if (w.day % 7 === 3) {
     const today = absDay(w);
-    for (const p of Object.values(w.players)) { const m = moraleOf(p); p.morale = m > 66 ? m - 0.4 : m < 64 ? m + 0.4 : m; }
+    // moods drift back to normal, a little higher under a good motivator
+    const calm = new Map<number, number>();
+    for (const c of w.clubs) { const m = managerOf(w, c); calm.set(c.id, 65 + (m ? (m.mot - 60) * 0.12 : -3)); }
+    for (const p of Object.values(w.players)) { const m = moraleOf(p), t = p.clubId != null ? calm.get(p.clubId) ?? 65 : 65; p.morale = m > t + 1 ? m - 0.4 : m < t - 1 ? m + 0.4 : m; }
+    freeAgentWeek(w);
+    const devs = new Map<number, number>();
+    for (const c of w.clubs) devs.set(c.id, devFactor(managerOf(w, c)));
     for (const p of Object.values(w.players)) {
       if (p.clubId == null) continue;
-      if (p.age <= 23) gainXp(w, p, trainingXp(p));
+      if (p.age <= 23) gainXp(w, p, trainingXp(p, devs.get(p.clubId) ?? 1) * rivalry(w, p));
       if (p.injury && p.injury.until <= today) {
         if (p.clubId === w.userClubId) addNews(w, 'info', `✅ ${p.name} has recovered from his ${p.injury.type.toLowerCase()} and is available again.`);
         p.injury = null;
       } else if (!p.injury && r.chance(0.0015)) injure(w, p, r, 'in training');
     }
   }
+  if (w.day % 7 === 3) boardPatience(w, r, lid => standings(w, lid), (c, m, pos) => {
+    const lg = w.leagues[c.leagueId];
+    if (lg.tier === 1 || c.leagueId === w.clubs[w.userClubId]?.leagueId) addNews(w, 'transfer', `${c.name} have sacked ${m.name} with the club ${ordinal(pos)} in the ${lg.name} (the board expected ${ordinal(c.expect)}).`);
+  });
   aiDaily(w, r);
   w.day++;
   if (w.day >= SEASON_LENGTH) endSeason(w);
@@ -354,7 +385,7 @@ function ageAndAdjust(w: World, p: Player, r: Rng) {
   }
   if (p.pot < p.ovr) p.pot = p.ovr;
   p.value = calcValue(p);
-  if (p.clubId == null) p.wage = roundWage(p.value / 260);
+  if (p.clubId == null) p.wage = Math.min(p.wage, roundWage(p.value / 260));
 }
 
 function verdict(diff: number, champion: boolean, move: 'up' | 'down' | null, tier: number): string {
@@ -395,6 +426,11 @@ function balance(w: World, nat: string, sizes: Map<number, number>, r: Rng) {
     }
   }
 }
+
+/** Share of the money left at the end of a season that stays in the transfer budget. */
+export const CARRY_SHARE = 0.5;
+/** Share of it that the board turns into extra weekly wages (a year's worth). */
+export const WAGE_SHARE = 0.1;
 
 /** Typical reputation of a division, used to pull promoted and relegated clubs towards their new level over time. */
 const leagueMeanRep = (w: World, lid: number) => { const ids = w.leagues[lid].clubIds; return ids.reduce((s, id) => s + w.clubs[id].rep, 0) / Math.max(1, ids.length); };
@@ -509,11 +545,17 @@ export function endSeason(w: World) {
     if (dir === 'down') c.rep = clamp(c.rep - 3, 5, 97);
     const perfMult = clamp(1 + diff * 0.07 + (champ ? 0.25 : 0) + (dir === 'up' ? 0.4 : dir === 'down' ? -0.3 : 0), 0.4, 2);
     const oldBudget = c.budget, oldWage = c.wageBudget;
-    c.budget = Math.round((baseBudget(c.rep) * perfMult + Math.max(0, c.budget) * 0.25) / 100_000) * 100_000;
+    // money left over: half stays in the transfer budget, a tenth goes into the wage budget (spread over a year), the
+    // rest is taken by the board for running costs, the stadium, fees and profit
+    const left = Math.max(0, c.budget);
+    const carry = Math.round(left * CARRY_SHARE / 100_000) * 100_000;
     const bill = wageBill(w, c.id);
     const wageMult = clamp(1 + diff * 0.015 + (champ ? 0.03 : 0) + (dir === 'up' ? 0.15 : dir === 'down' ? -0.1 : 0), 0.85, 1.25);
-    c.wageBudget = Math.round(Math.max(bill * 0.95, c.wageBudget * wageMult) / 1000) * 1000;
-    if (c.id === w.userClubId) board = { expect: c.expect, pos, oldBudget, budget: c.budget, oldWageBudget: oldWage, wageBudget: c.wageBudget, verdict: verdict(diff, champ, dir, fin?.tier ?? 1), note: mv?.note };
+    const fromSavings = Math.round(Math.min(left * WAGE_SHARE / 52, c.wageBudget * 0.25) / 1000) * 1000;
+    c.budget = Math.round((baseBudget(c.rep) * perfMult + carry) / 100_000) * 100_000;
+    c.wageBudget = Math.round(Math.max(bill * 0.95, c.wageBudget * wageMult + fromSavings) / 1000) * 1000;
+    if (c.id === w.userClubId) board = { expect: c.expect, pos, oldBudget, budget: c.budget, oldWageBudget: oldWage, wageBudget: c.wageBudget, verdict: verdict(diff, champ, dir, fin?.tier ?? 1), note: mv?.note,
+      carry, fromSavings, kept: Math.max(0, left - carry - fromSavings * 52) };
     if (fin) c.past = [...(c.past ?? []), { season: w.season, leagueId: fin.leagueId, pos: fin.pos, note: mv?.note ?? (champ ? 'Champions' : undefined) }];
   }
 
@@ -535,8 +577,10 @@ export function endSeason(w: World) {
     if (m.clubId != null && m.clubId !== w.userClubId && m.cur.pos != null) {
       const c = w.clubs[m.clubId];
       const n = w.leagues[c.leagueId].clubIds.length;
-      const sack = (m.cur.pos > n - 3 && r.chance(0.45)) || (!!moveOf.get(c.id)?.note.startsWith('Relegated') && r.chance(0.35));
-      if (sack) { c.managerId = null; m.clubId = null; }
+      const miss = m.cur.pos - c.expect;
+      const sack = (m.cur.pos > n - 3 && r.chance(0.45)) || (!!moveOf.get(c.id)?.note.startsWith('Relegated') && r.chance(0.35))
+        || (miss >= 5 && r.chance(clamp(0.15 + (miss - 5) * 0.08 + ((m.room ?? 60) < 40 ? 0.2 : 0), 0, 0.8)));
+      if (sack) { c.managerId = null; m.clubId = null; m.sackedBy = c.id; m.chem = undefined; m.room = undefined; m.games = undefined; }
     }
     if (m.clubId == null && m.age > 70) { delete w.managers[m.id]; continue; }
     m.cur = { season: w.season + 1, clubId: m.clubId, w: 0, d: 0, l: 0 };

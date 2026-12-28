@@ -1,5 +1,6 @@
-import { POS_GROUP, Rng, SEASON_LENGTH, absDay, calcWage, clamp, clubLevel, dirtySquads, money, squadOf, windowOpen } from './core';
+import { POS_GROUP, Rng, SEASON_LENGTH, absDay, baseBudget, calcWage, clamp, clubLevel, dirtySquads, money, squadOf, styleFit, windowOpen } from './core';
 import { assignNumbers, makeManager, preferredYears } from './generate';
+import { joinClub } from './managers';
 import type { Club, Manager, News, Player, World } from './types';
 
 export interface Result { ok: boolean; msg: string }
@@ -36,6 +37,18 @@ function canSell(w: World, p: Player): boolean {
   return squad.filter(q => q.pos === p.pos).length > (p.pos === 'GK' ? 2 : 1);
 }
 
+/**
+ * What a club can spend on one signing: its transfer budget, plus board backing for a marquee signing at the biggest
+ * clubs (rep 78+) when the player would walk into the team. Without it nobody could afford the world's best players.
+ */
+export function spendingPower(c: Club, marquee: boolean): number {
+  return Math.max(0, c.budget) + (marquee && c.rep >= 78 ? baseBudget(c.rep) * 1.5 : 0);
+}
+/** The best clubs always want the best players; everyone else shops within a band around their level. */
+const tooGoodFor = (c: Club, ovr: number) => c.rep < 78 && ovr > clubLevel(c.rep) + 6;
+/** He would be one of the club's two best players in his position. */
+const wouldStart = (w: World, c: Club, p: Player) => squadOf(w, c.id).filter(q => q.id !== p.id && q.pos === p.pos && q.ovr >= p.ovr).length < 2;
+
 export const yearsLeft = (w: World, p: Player) => p.contractEnd - w.season;
 export const maxYears = (p: Player) => (p.age >= 33 ? 2 : p.age >= 30 ? 3 : 5);
 
@@ -71,7 +84,10 @@ export function transferPlayer(w: World, p: Player, to: number | null, fee: numb
     if (!buyer.buy || fee > buyer.buy.fee) buyer.buy = { pid: p.id, name: p.name, fee, season: w.season, club: from };
     if (!seller.sale || fee > seller.sale.fee) seller.sale = { pid: p.id, name: p.name, fee, season: w.season, club: to };
   }
-  if (from != null && from !== to && p.cur.apps + (p.cur.capps ?? 0) > 0) {
+  // at the end of a season his record is already archived (contract expiries run after that): don't bank it twice
+  const last = p.history[p.history.length - 1];
+  const archived = !!last && last.season === p.cur.season && last.clubId === from && last.apps === p.cur.apps && last.ratingSum === p.cur.ratingSum;
+  if (from != null && from !== to && p.cur.apps + (p.cur.capps ?? 0) > 0 && !archived) {
     // bank this season's games for the old club before he leaves
     const c = w.clubs[from];
     if (c.ledger) {
@@ -188,7 +204,7 @@ export function startTalks(w: World, p: Player): { talks?: Talks; error?: string
   const interest = playerInterest(w, p, interestCtx(w, club.id));
   if (interest.total < 25) return { error: `${p.name} isn't interested in joining ${club.name}.${interest.notes.length ? ' ' + interest.notes[0] + '.' : ''}` };
   const prefYears = Math.min(preferredYears(p.age), maxYears(p));
-  const base = kind === 'renew' ? Math.max(marketWage(p), p.wage) : kind === 'buy' ? Math.max(marketWage(p), p.wage * 1.1) : marketWage(p);
+  const base = kind === 'renew' ? Math.max(marketWage(p), p.wage) : kind === 'buy' ? Math.max(marketWage(p), p.wage * 1.1) : Math.min(marketWage(p), p.wage);
   const mult = Math.max(0.85, 1 + (65 - interest.total) * 0.012);
   const t: Talks = {
     kind, pid: p.id, stage: kind === 'buy' ? 'fee' : 'contract', fee, ask, clubMin, clubPatience: 4,
@@ -274,13 +290,15 @@ export function seekOffers(w: World, p: Player): Offer[] {
   const quality = Math.max(p.ovr, p.age < 24 ? (p.ovr + p.pot) / 2 : p.ovr);
   const yl = yearsLeft(w, p);
   const val = p.value * (yl <= 0 ? 0.55 : yl === 1 ? 0.85 : 1);
-  const cands = w.clubs.filter(c => !c.squadless && c.id !== p.clubId && !isBlocked(w, `sell:${p.id}:${c.id}`) && c.budget >= val * 0.75
-    && clubLevel(c.rep) <= quality + 6 && clubLevel(c.rep) >= quality - 10 && squadOf(w, c.id).length < 28);
-  const n = Math.min(cands.length, p.age > 32 ? r.int(0, 1) : r.int(0, 3));
+  const elite = quality >= 84 && p.age <= 30;
+  const power = (c: Club) => spendingPower(c, wouldStart(w, c, p));
+  const cands = w.clubs.filter(c => !c.squadless && c.id !== p.clubId && w.leagues[c.leagueId].kind !== 'nonleague' && !isBlocked(w, `sell:${p.id}:${c.id}`) && power(c) >= val * 0.75
+    && !tooGoodFor(c, quality) && (clubLevel(c.rep) >= quality - 10 || c.rep >= 78) && squadOf(w, c.id).length < 28);
+  const n = Math.min(cands.length, p.age > 32 ? r.int(0, 1) : elite ? r.int(1, 3) : r.int(0, 3));
   const out: Offer[] = [];
   for (let i = 0; i < n; i++) {
     const c = cands.splice(Math.floor(r.next() * cands.length), 1)[0];
-    out.push({ clubId: c.id, fee: Math.min(c.budget, roundFee(val * r.range(0.72, 1.05))) });
+    out.push({ clubId: c.id, fee: Math.min(power(c), roundFee(val * r.range(elite ? 0.85 : 0.72, elite ? 1.1 : 1.05))) });
   }
   return out.sort((a, b) => b.fee - a.fee);
 }
@@ -288,7 +306,7 @@ export function seekOffers(w: World, p: Player): Offer[] {
 /** Ask a bidding club for more money. */
 export function counterOffer(w: World, p: Player, o: Offer, ask: number): { res: 'accept' | 'counter' | 'withdraw'; fee: number } {
   const r = new Rng(p.id * 31 + o.clubId * 977 + w.season * 7 + Math.floor(w.day / 7));
-  const max = Math.min(w.clubs[o.clubId].budget, roundFee(o.fee * r.range(1.04, 1.26)));
+  const max = Math.min(spendingPower(w.clubs[o.clubId], wouldStart(w, w.clubs[o.clubId], p)), roundFee(o.fee * r.range(1.04, 1.26)));
   ask = roundFee(ask);
   if (ask <= max) return { res: 'accept', fee: ask };
   if (!o.countered && ask <= max * 1.15 && max > o.fee) return { res: 'counter', fee: max };
@@ -296,11 +314,52 @@ export function counterOffer(w: World, p: Player, o: Offer, ask: number): { res:
   return { res: 'withdraw', fee: 0 };
 }
 
+// ---------- Unsolicited bids for the user's best players ----------
+const MAX_BIDS = 3;
+const quality = (p: Player) => Math.max(p.ovr, p.age < 24 ? (p.ovr + p.pot) / 2 : p.ovr);
+
+/** Open bids for one of the user's players (they're also listed among his offers). */
+export const bidsFor = (w: World, pid: number): Offer[] => (w.bids ?? []).filter(b => b.pid === pid);
+export function removeBid(w: World, pid: number, clubId?: number) {
+  if (w.bids) w.bids = w.bids.filter(b => !(b.pid === pid && (clubId == null || b.clubId === clubId)));
+}
+
+/**
+ * While a window is open, clubs at least as big as the user's come in for his best players without being asked.
+ * The better the player, the more often. A bid stays open for a week; turning it down (or asking for too much) puts
+ * that club off for three weeks.
+ */
+function aiBids(w: World, r: Rng) {
+  const user = w.clubs[w.userClubId];
+  const today = absDay(w);
+  w.bids = (w.bids ?? []).filter(b => b.until >= today && w.players[b.pid]?.clubId === user.id && windowOpen(w.day));
+  if (!windowOpen(w.day) || w.day % 7 !== 2 || !user || user.squadless) return;
+  const stars = squadOf(w, user.id).filter(p => quality(p) >= 80 && p.age <= 31 && !w.bids!.some(b => b.pid === p.id))
+    .sort((a, b) => quality(b) - quality(a)).slice(0, 6);
+  for (const p of stars) {
+    if (w.bids.length >= MAX_BIDS) break;
+    const q = quality(p);
+    if (!r.chance(clamp(0.04 + (q - 80) * 0.02, 0.04, 0.25))) continue;
+    const yl = yearsLeft(w, p);
+    const val = p.value * (yl <= 0 ? 0.6 : yl === 1 ? 0.85 : 1);
+    const power = (c: Club) => spendingPower(c, wouldStart(w, c, p));
+    const cands = w.clubs.filter(c => !c.squadless && c.id !== user.id && w.leagues[c.leagueId].kind !== 'nonleague' && c.rep >= user.rep - 3
+      && !isBlocked(w, `sell:${p.id}:${c.id}`) && !tooGoodFor(c, q) && wouldStart(w, c, p) && power(c) >= val * 0.9 && squadOf(w, c.id).length < 28);
+    if (!cands.length) continue;
+    const c = cands.sort((a, b) => b.rep - a.rep)[Math.floor(r.next() * Math.min(4, cands.length))];
+    const fee = Math.min(power(c), roundFee(val * r.range(0.9, 1.15)));
+    w.bids.push({ pid: p.id, clubId: c.id, fee, until: today + 7 });
+    addNews(w, 'transfer', `📩 ${c.name} have bid ${money(fee)} for ${p.name}. The offer stays open for a week: see the Home screen or his profile.`);
+    break; // at most one new bid a week
+  }
+}
+
 export function acceptOffer(w: World, p: Player, o: Offer): Result {
   if (!windowOpen(w.day)) return { ok: false, msg: 'The transfer window is closed, so the deal cannot go through yet.' };
   if (squadOf(w, w.userClubId).length <= MIN_SQUAD) return { ok: false, msg: `You need at least ${MIN_SQUAD} players in your squad.` };
   const from = w.clubs[p.clubId!];
   transferPlayer(w, p, o.clubId, o.fee);
+  removeBid(w, p.id);
   addNews(w, 'transfer', `${w.clubs[o.clubId].name} sign ${p.name} (${p.pos}, ${p.ovr}) from ${from.name} for ${money(o.fee)}.`);
   return { ok: true, msg: `${p.name} sold to ${w.clubs[o.clubId].name} for ${money(o.fee)}. The board adds ${money(Math.round(o.fee * REINVEST))} (${REINVEST * 100}%) to your transfer budget.` };
 }
@@ -322,12 +381,13 @@ export const managerPayoff = (m: Manager) => m.wage * 26;
 
 function setManager(w: World, club: Club, m: Manager | null) {
   const old = club.managerId != null ? w.managers[club.managerId] : null;
-  if (old) { old.clubId = null; }
+  if (old) { old.clubId = null; old.chem = undefined; old.room = undefined; old.games = undefined; }
   club.managerId = m ? m.id : null;
   if (m) {
     if (m.clubId != null) w.clubs[m.clubId].managerId = null;
     if (m.cur.w + m.cur.d + m.cur.l > 0) { m.history.push({ ...m.cur }); }
     m.clubId = club.id; m.cur = { season: w.season, clubId: club.id, w: 0, d: 0, l: 0 };
+    joinClub(w, m, club);
   }
 }
 
@@ -389,11 +449,15 @@ export function acceptManagerOffer(w: World, m: Manager, o: Offer): Result {
 export function aiDaily(w: World, r: Rng) {
   for (const c of w.clubs) {
     if (c.managerId != null || c.id === w.userClubId || c.squadless) continue;
-    const free = Object.values(w.managers).filter(m => m.clubId == null).sort((a, b) => b.rating - a.rating);
-    const m = free.find(x => x.rating <= 46 + c.rep * 0.5) ?? makeManager(w, r, w.leagues[c.leagueId].nat, 36 + c.rep * 0.5 + r.gauss() * 3, null);
+    // the board shortlists the best managers it can attract and prefers one whose style suits the club
+    const free = Object.values(w.managers).filter(m => m.clubId == null && m.sackedBy !== c.id && m.rating <= 46 + c.rep * 0.5).sort((a, b) => b.rating - a.rating).slice(0, 4);
+    const m = free.sort((a, b) => (b.rating + styleFit(b.style, c.culture) * 3) - (a.rating + styleFit(a.style, c.culture) * 3))[0]
+      ?? makeManager(w, r, w.leagues[c.leagueId].nat, 36 + c.rep * 0.5 + r.gauss() * 3, null);
     setManager(w, c, m);
     if (w.leagues[c.leagueId].tier === 1 || c.leagueId === w.clubs[w.userClubId]?.leagueId) addNews(w, 'transfer', `${c.name} appoint ${m.name} as manager.`);
   }
+  aiFreeAgents(w, r);
+  aiBids(w, r);
   if (!windowOpen(w.day)) return;
   const all = Object.values(w.players);
   const buyers = w.clubs.filter(c => !c.squadless && c.id !== w.userClubId);
@@ -403,8 +467,8 @@ export function aiDaily(w: World, r: Rng) {
     if (squad.length >= 27) continue;
     const pos = r.pick(squad).pos;
     const level = clubLevel(buyer.rep);
-    const cands = all.filter(p => p.pos === pos && p.clubId !== buyer.id && p.clubId !== w.userClubId && p.ovr >= level && p.ovr <= level + 6 && p.age < 32
-      && (p.clubId == null || (askingPrice(w, p) <= buyer.budget && w.clubs[p.clubId].rep < buyer.rep + 3 && canSell(w, p))));
+    const cands = all.filter(p => p.pos === pos && p.clubId !== buyer.id && p.clubId !== w.userClubId && p.ovr >= level && !tooGoodFor(buyer, p.ovr) && p.age < 32
+      && (p.clubId == null || (askingPrice(w, p) <= spendingPower(buyer, p.ovr >= level + 4 && wouldStart(w, buyer, p)) && w.clubs[p.clubId].rep < buyer.rep + 3 && canSell(w, p))));
     if (!cands.length) continue;
     const p = r.pick(cands);
     const from = p.clubId != null ? w.clubs[p.clubId] : null;
@@ -417,6 +481,37 @@ export function aiDaily(w: World, r: Rng) {
       const worst = now.filter(q => q.pos === pos).sort((a, b) => a.ovr - b.ovr)[0];
       if (worst && worst !== p) transferPlayer(w, worst, null, 0);
     }
+  }
+}
+
+/**
+ * Free agents find clubs all year round. The better the player, the faster a club that he would walk into (and that
+ * can find the wages) snaps him up, so the world's best are never left unsigned. Players who ask for more than
+ * anyone will pay wait, and lower their demands week by week (see freeAgentWeek).
+ */
+function aiFreeAgents(w: World, r: Rng) {
+  const free = Object.values(w.players).filter(p => p.clubId == null && p.ovr >= 58 && p.age <= 34).sort((a, b) => b.ovr - a.ovr).slice(0, 50);
+  const open = windowOpen(w.day);
+  for (const p of free) {
+    const chance = clamp(0.025 + (p.ovr - 65) * 0.006, 0.01, 0.25) * (open ? 1 : 0.5) * (p.age >= 32 ? 0.5 : 1);
+    if (!r.chance(chance)) continue;
+    const clubs = w.clubs.filter(c => !c.squadless && c.id !== w.userClubId && w.leagues[c.leagueId].kind !== 'nonleague'
+      && p.ovr >= clubLevel(c.rep) - 3 && !tooGoodFor(c, p.ovr) && wouldStart(w, c, p) && squadOf(w, c.id).length < 28
+      && p.wage <= Math.max(0, wageRoom(w, c.id)) + c.wageBudget * 0.15);
+    if (!clubs.length) continue;
+    // the most prestigious of the interested clubs usually wins him
+    const c = r.weighted(clubs.sort((a, b) => b.rep - a.rep).slice(0, 4), x => Math.pow(x.rep, 2));
+    transferPlayer(w, p, c.id, 0, p.wage);
+    if (p.ovr >= 80 || w.watch.includes(p.id) || c.leagueId === w.clubs[w.userClubId]?.leagueId) addNews(w, 'transfer', `${c.name} sign free agent ${p.name} (${p.pos}, ${p.ovr}).`);
+    const now = squadOf(w, c.id);
+    if (now.length > 27) { const worst = now.filter(q => q.pos === p.pos && q !== p).sort((a, b) => a.ovr - b.ovr)[0]; if (worst) transferPlayer(w, worst, null, 0); }
+  }
+}
+/** Weekly: unsigned free agents lower their wage demands (down to 40% of their market wage). */
+export function freeAgentWeek(w: World) {
+  for (const p of Object.values(w.players)) {
+    if (p.clubId != null) continue;
+    p.wage = roundWage(Math.max(calcWage(p.value) * 0.4, p.wage * 0.97));
   }
 }
 

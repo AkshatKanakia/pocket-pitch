@@ -1,4 +1,4 @@
-import type { Attrs, Club, League, Lineup, Manager, Player, Pos, World } from './types';
+import type { Attrs, Club, League, Lineup, Manager, Player, Pos, Style, World } from './types';
 
 // ---------- RNG ----------
 export class Rng {
@@ -216,7 +216,7 @@ export function teamStrength(w: World, club: Club, lu: Lineup): Strength {
   let mid = sum[1] / (ws[1] || 1) - missing;
   let def = sum[2] / (ws[2] || 1) - missing + (shape.def - 6.6) * 2.5;
   const m = managerOf(w, club);
-  const bonus = m ? (m.rating - 70) * 0.06 : -2;
+  const bonus = managerEffect(w, club).total;
   att += bonus; mid += bonus; def += bonus;
   const st = m?.style ?? 'balanced';
   if (st === 'attacking') { att += 1.5; def -= 1.5; }
@@ -226,9 +226,40 @@ export function teamStrength(w: World, club: Club, lu: Lineup): Strength {
   return { att, mid, def, ovr: n ? tot / n : 0 };
 }
 
+// ---------- Managers ----------
+/** Styles that work against a club's philosophy (supporters and players were brought up on the opposite). */
+const CLASH: [Style, Style][] = [['attacking', 'defensive'], ['possession', 'counter'], ['possession', 'defensive']];
+/** How well a manager's style suits the club's philosophy: +1 a match, -1.5 a clash, 0 otherwise. */
+export function styleFit(style: Style, culture: Style | undefined): number {
+  if (!culture || culture === 'balanced' || style === 'balanced') return style === culture ? 0.5 : 0;
+  if (style === culture) return 1;
+  return CLASH.some(([a, b]) => (a === style && b === culture) || (b === style && a === culture)) ? -1.5 : 0;
+}
+/** Development speed of young players under this manager (0.75-1.25). */
+export const devFactor = (m: Manager | null) => (m ? clamp(1 + (m.dev - 60) * 0.007, 0.75, 1.25) : 0.85);
+export interface ManagerEffect { total: number; tactics: number; fit: number; chem: number; room: number }
+/**
+ * What the manager adds to (or takes from) the team in simulated matches: his tactical ability, how his style fits
+ * the club, his hidden chemistry with the club, and the state of the dressing room. A highly rated manager can still
+ * fail if his style clashes with the club or he loses the dressing room.
+ */
+export function managerEffect(w: World, club: Club): ManagerEffect {
+  const m = managerOf(w, club);
+  if (!m) return { total: -3, tactics: -3, fit: 0, chem: 0, room: 0 };
+  const tactics = ((m.tac ?? m.rating) - 70) * 0.06;
+  const fit = styleFit(m.style, club.culture);
+  const chem = clamp(m.chem ?? 0, -2.5, 2.5) * 0.8;
+  const room = ((m.room ?? 60) - 60) * 0.05;
+  return { total: tactics + fit + chem + room, tactics, fit, chem, room };
+}
+
 // ---------- Money ----------
+/**
+ * Market value. It rises 18% per point of OVR up to 85 and 10% per point above, so the world's best are worth
+ * €80-150M rather than €200M+ (v2.0), a price the biggest clubs can actually pay.
+ */
 export function calcValue(p: { ovr: number; pot: number; age: number }): number {
-  const base = Math.pow(1.18, p.ovr - 60) * 500_000;
+  const base = Math.pow(1.18, Math.min(p.ovr, 85) - 60) * Math.pow(1.1, Math.max(0, p.ovr - 85)) * 500_000;
   let af = 1.15;
   if (p.age < 22) af = 1.2 + Math.max(0, p.pot - p.ovr) * 0.05;
   else if (p.age >= 33) af = 0.3;

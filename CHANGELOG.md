@@ -2,6 +2,51 @@
 
 All notable changes to **Pocket Pitch**, grouped by version. Newest first.
 
+## v2.1 — Balance, managers and the market
+
+A balance update built from playtest feedback on a long career.
+
+### Why your club was winning too much
+- **Young players developed far too fast.** A 70-rated 18-year-old with high potential could gain 10–12 OVR in a single season of regular games, so raw signings turned into stars within months. Development is now about half as fast, and the last steps towards world class take longer (each point above 75 OVR needs 5% more XP). A top prospect who plays every week now gains about 5–7 OVR a season.
+- **Team quality now counts in the matches you play.** The AI's speed, accuracy, tackling and goalkeeping against you now depend on the gap in quality between the two elevens as well as the difficulty setting. A much stronger side is noticeably harder to beat, and a much weaker one is easier.
+
+### Managers
+- Every manager now has four attributes: **Tactics**, **Motivation**, **Leadership** and **Player development**. His overall rating is a mix of them, so two 80-rated managers can be very different.
+- Every club has a **philosophy** (attacking, possession, counter, defensive or balanced). A manager whose style matches it gets more out of the players. One whose style clashes with it gets less.
+- **Hidden chemistry:** how a manager gets on at a particular club is only known after about ten matches.
+- **The dressing room:** wins lift it and bad runs drain it, less so under a strong leader. Unhappy players drag it down. A manager who loses the dressing room loses matches.
+- Motivation lifts the players' morale. Leadership softens the blow for players who are left out. Development speeds up young players' progress (75–125%).
+- **Managers fail:** AI boards now sack managers mid-season when a team is well below expectations, more quickly when the dressing room has turned, and at the end of a season that badly missed the target. In testing, there were 26–40 mid-season changes a season across the 13 leagues.
+- The manager profile shows his attributes, his fit with the club, the dressing room and his overall effect on the team. The Home screen shows your dressing room. The manager market lists every attribute and marks managers whose style suits or clashes with your club.
+
+### Squad selection
+- A full match now uses less fitness, so a weekly game is sustainable and **first choices play most matches**. Rotation now comes from congested weeks, form and close rivals.
+- The coach rests a clearly better player only when he is properly tired, so the bigger the rating gap, the more the number one plays. Two players of similar quality share the games.
+- **Competition for places:** young players with a rival of similar quality in their position train 25% harder.
+- Goalkeepers get injured far less often.
+- In test seasons, first-choice goalkeepers with a clear edge started 86–94% of league games (about 82% before). Outfield first choices with a clear edge started 75–77% (60–66% before). Close rivals still split the games.
+
+### Money
+- **Money left over at the end of a season carries over:** half stays in your transfer budget (it was a quarter), and a tenth is added to next season's wage budget, up to 25% more. The board keeps the rest for running costs, the stadium, fees and profit. The season review shows where it all went.
+
+### Transfers and free agents
+- **The world's best players always find a club.** Market values rise more gently above 85 OVR: the best players are worth about €80–150M, where some were valued above €200M. The biggest clubs (reputation 78+) can stretch past their budget for a marquee signing who would walk into their team, and they now bid for players of any quality.
+- Elite players you put up for sale now always attract offers from the clubs that can afford them.
+- **Free agents sign all year round.** The better the player, the faster a club he would walk into, and that can pay him, snaps him up. Players who ask for more than anyone will pay lower their demands by 3% a week until someone signs them.
+- In a test on a long-running save, 24 of 27 free agents rated 78+ signed within two months, including the two best (94 and 93 OVR). On v2.0 only 2 of them signed.
+- **Clubs bid for your stars without being asked.** While a transfer window is open, clubs at least as big as yours can make an offer for your best players, at most one new bid a week, more often for better players. Bids appear in the news and in a new **Bids for your players** panel on the Home screen, and stay open for a week. Accept, ask for more or reject: a rejected club stays away for three weeks.
+
+### Look
+- Body text uses **DotGothic16**, a pixel font drawn on a 16px grid. It renders more crisply, and its letters are easier to tell apart (in Pixelify Sans, C and O looked alike). Small pixel labels now sit on the heading font's 8px grid.
+- New **Settings → Display → Text** option: switch body text to a clear, non-pixel font.
+
+### Fixes
+- A player whose contract ran out had his last season recorded twice in his career history, and those games were counted twice in his club's records. Older saves are cleaned up when they load.
+- "Picked up a ankle knock" now reads "an ankle knock", and the Board panel says "1 contract expires".
+
+### Saves
+- Older saves are upgraded automatically: managers get attributes in line with their rating, clubs get a philosophy, players are revalued, and free agents' wage demands are brought in line.
+
 ## v2.0 — The pixel-art football pyramid
 
 The biggest update so far: a new look for the whole game, a full football pyramid with domestic and European cups, club history, and a reworked 11v11 match.

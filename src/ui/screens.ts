@@ -1,14 +1,15 @@
 // Club-management screens: home, club pages (squad, history, records, alumni), lineup, player, manager, market, settings.
 import {
   FORMATIONS, FORMATION_NAMES, POS_GROUP, POS_ORDER, absDay, contractText, expectText, fitnessOf, getLineup, isAvailable, managerOf,
-  moraleLabel, moraleOf, money, ordinal, posFit, seasonLabel, shortDate, squadOf, teamStrength, windowOpen, zones,
+  managerEffect, moraleLabel, moraleOf, money, ordinal, posFit, seasonLabel, shortDate, squadOf, styleFit, teamStrength, windowOpen, zones,
 } from '../game/core';
+import { fitLabel, roomLabel } from '../game/managers';
 import { compById, compStatus, importance } from '../game/comps';
-import { avgRating, growthRate, nextUserFixture, standings, userFixtureToday } from '../game/season';
+import { avgRating, growthRate, levelCost, nextUserFixture, standings, userFixtureToday } from '../game/season';
 import {
   REINVEST, interestCtx, managerCompensation, managerPayoff, playerInterest, releaseCost, wageBill, wageRoom, yearsLeft, type Interest, type InterestCtx,
 } from '../game/transfers';
-import type { Club, Fixture, Player, World } from '../game/types';
+import type { Club, Fixture, Manager, Player, World } from '../game/types';
 import {
   S, W, clubLink, compTag, fitBadge, fixtureRow, formBadge, kitName, me, moraleBadge, prepNext, roundLabel, scoreText, statusTag, watchBtn,
 } from './ctx';
@@ -109,13 +110,15 @@ export function homeScreen(): string {
   };
   return `<div class="grid2"><div>
     <div class="panel"><div class="ph"><h3 class="grow">${userFixtureToday(w) ? 'Match day!' : 'Next match'}</h3></div>${nextMatchCard(w, c)}</div>
+    ${bidsPanel(w)}
     <div class="panel"><h3>Board</h3><p style="margin:0 0 6px">The board expects you to <b>${expectText(w, c)}</b> <span class="muted">(${ordinal(c.expect)})</span>.</p>
       <p class="muted small" style="margin:0">Next season's budgets depend on where you finish compared with this target. Prize money from cups and Europe adds to your budget, and only ${REINVEST * 100}% of sale fees can be reinvested.</p>
-      ${expiring.length ? `<p style="margin:10px 0 0"><span class="red">⚠ ${expiring.length} contract${expiring.length > 1 ? 's' : ''} expire this summer:</span> ${expiring.map(p => `<a href="#" data-a="player" data-id="${p.id}">${esc(p.name)}</a>`).join(', ')}.</p>` : ''}</div>
+      ${expiring.length ? `<p style="margin:10px 0 0"><span class="red">⚠ ${expiring.length} contract${expiring.length > 1 ? 's expire' : ' expires'} this summer:</span> ${expiring.map(p => `<a href="#" data-a="player" data-id="${p.id}">${esc(p.name)}</a>`).join(', ')}.</p>` : ''}</div>
     <div class="panel"><div class="ph"><h3 class="grow">${esc(w.leagues[c.leagueId].name)}</h3><button class="btn small" data-a="go" data-s="league">Full table</button></div>${tableHtml(c.leagueId, [...Array(7)].map((_, i) => from + i))}</div>
     </div><div>
     <div class="panel"><h3>Club</h3><div class="kv"><div><small>Position</small><b>${ordinal(pos + 1)}</b></div><div><small>Squad</small><b>${sq.length}</b></div>
-      <div><small>Manager</small><b style="font-size:15px">${m ? `<a href="#" data-a="manager" data-id="${m.id}">${esc(m.name)}</a>` : '<span class="red">None!</span>'}</b></div><div><small>Trophies</small><b>${icon('trophy', 14)} ${c.trophies.length}</b></div>
+      <div><small>Manager</small><b style="font-size:15px">${m ? `<a href="#" data-a="manager" data-id="${m.id}">${esc(m.name)}</a>` : '<span class="red">None!</span>'}</b></div>
+      <div><small>Dressing room</small>${m ? tagOf(roomLabel(m.room ?? 60)) : '<span class="muted">—</span>'}</div><div><small>Trophies</small><b>${icon('trophy', 14)} ${c.trophies.length}</b></div>
       <div><small>Fitness</small><b>${Math.round(sq.reduce((s, p) => s + fitnessOf(p), 0) / Math.max(1, sq.length))}%</b></div><div><small>Morale</small><b>${moraleLabel(sq.reduce((s, p) => s + moraleOf(p), 0) / Math.max(1, sq.length)).label}</b></div></div></div>
     ${comps.length ? `<div class="panel"><h3>Competitions</h3><div class="status-box">${comps.map(cp => `<div data-a="comp" data-t="${cp.id}">${compTag(w, { comp: cp.id })}<b>${esc(cp.name)}</b><span class="muted grow" style="text-align:right">${esc(compStatus(w, cp, c.id) ?? '')}</span></div>`).join('')}</div></div>` : ''}
     <div class="panel"><div class="ph"><h3 class="grow">Coming up</h3><button class="btn small" data-a="go" data-s="fixtures">All fixtures</button></div>${upcoming.map(oppRow).join('') || '<span class="muted">Nothing else scheduled.</span>'}</div>
@@ -168,7 +171,7 @@ function clubHeader(w: World, c: Club): string {
   const lg = w.leagues[c.leagueId], m = managerOf(w, c), sq = squadOf(w, c.id), mine = c.id === w.userClubId;
   const tabs: [string, string][] = [['squad', 'Squad'], ['history', 'History'], ['records', 'Records'], ['alumni', 'Alumni']];
   return `<div class="panel"><div class="row">${jersey(c, 64)}<div class="grow"><h2 style="margin:0 0 6px">${esc(c.name)}</h2>${stars(c.rep)} <span class="muted">· ${esc(lg.name)}${lg.kind === 'pro' ? ` (tier ${lg.tier})` : ''}${sq.length ? ` · ${sq.length} players · avg age ${(sq.reduce((s, p) => s + p.age, 0) / sq.length).toFixed(1)}` : ''}</span>
-      <br><span class="muted small">Manager: ${m ? `<a href="#" data-a="manager" data-id="${m.id}">${esc(m.name)}</a> (${m.rating}, ${m.formation}, ${m.style})` : 'none'}</span></div>
+      <br><span class="muted small">Manager: ${m ? `<a href="#" data-a="manager" data-id="${m.id}">${esc(m.name)}</a> (${m.rating}, ${m.formation}, ${m.style})` : 'none'}${c.culture ? ` · Club philosophy: <b style="text-transform:capitalize">${c.culture}</b>` : ''}</span></div>
       <span class="trophy" title="Trophies won during your career">${icon('trophy', 14)} ${c.trophies.length}</span>
       <span class="trophy" title="League titles before your career began">${icon('star', 12)} ${c.titles} historic titles</span>
       <span class="trophy" title="How attractive the city is to players">City appeal ${c.appeal}</span></div>
@@ -313,9 +316,10 @@ export function playerScreen(id: number): string {
   else actions = `<button class="btn primary" data-a="negotiate" data-id="${p.id}">${c ? 'Start transfer talks' : 'Offer a contract'}</button>${watchBtn(p.id, false)}
     <span class="muted">Value ${money(p.value)}${c ? '' : ` · Asking around ${money(p.wage)}/wk`}</span>`;
   const interest = mine ? null : playerInterest(w, p, interestCtx(w, w.userClubId));
-  const xpPct = p.ovr >= p.pot ? 100 : Math.round(p.xp);
+  const need = Math.round(levelCost(p.ovr));
+  const xpPct = p.ovr >= p.pot ? 100 : Math.round(p.xp / need * 100);
   const rate = growthRate(p);
-  const growth = p.ovr >= p.pot ? 'Has reached his potential' : rate >= 20 ? 'Developing fast' : rate >= 9 ? 'Developing steadily' : rate > 0 ? 'Developing slowly' : 'No longer developing';
+  const growth = p.ovr >= p.pot ? 'Has reached his potential' : rate >= 12 ? 'Developing fast' : rate >= 5 ? 'Developing steadily' : rate > 0 ? 'Developing slowly' : 'No longer developing';
   const sum = (k: 'apps' | 'goals' | 'assists' | 'cs' | 'capps' | 'cgoals' | 'cassists') => lines.reduce((s, l) => s + (l[k] ?? 0), 0);
   const today = absDay(w);
   return `<div class="panel"><div class="row"><div class="shirt" style="background:${c ? c.colors[0] : '#55608f'};color:${c ? textOn(c.colors[0]) : '#fff'}">${p.num || '–'}</div>
@@ -329,9 +333,9 @@ export function playerScreen(id: number): string {
     <div class="grid2"><div>
       <div class="panel"><h3>Attributes</h3>${names.filter(([k]) => (p.pos === 'GK') === (k === 'gk') || k === 'phy' || k === 'pas' || p.pos !== 'GK').map(([k, n]) => `<div class="attr"><span>${n}</span>${seg(p.attrs[k], 100, 20, attrColor(p.attrs[k]))}<b>${p.attrs[k]}</b></div>`).join('')}</div>
       <div class="panel"><h3>Development</h3>
-        <div class="attr" style="grid-template-columns:100px 1fr 60px"><span>Progress</span>${seg(xpPct, 100, 20, 'var(--yellow)')}<b>${p.ovr >= p.pot ? 'MAX' : `${xpPct}/100`}</b></div>
+        <div class="attr" style="grid-template-columns:100px 1fr 84px"><span>Progress</span>${seg(xpPct, 100, 20, 'var(--yellow)')}<b>${p.ovr >= p.pot ? 'MAX' : `${Math.round(p.xp)}/${need}`}</b></div>
         <p style="margin:6px 0"><b>${growth}.</b> ${p.ovr - (p.cur.ovr0 ?? p.ovr) > 0 ? `<span class="green">+${p.ovr - (p.cur.ovr0 ?? p.ovr)} OVR this season.</span>` : ''}</p>
-        <p class="muted small" style="margin:0">Players earn XP from good match ratings (6.0+), most of all when they're young and far from their potential. Each 100 XP adds +1 OVR. Youngsters who don't play barely progress, and their potential drops if they make fewer than 8 appearances in a season.</p></div>
+        <p class="muted small" style="margin:0">Players earn XP from good match ratings (6.0+), most of all when they're young and far from their potential. Each step of XP adds +1 OVR, and the steps get longer from 76 OVR upwards, so becoming world class takes years. Youngsters who don't play barely progress, and their potential drops if they make fewer than 8 appearances in a season.</p></div>
       <div class="panel"><h3>Contract</h3><div class="kv"><div><small>Value</small><b>${money(p.value)}</b></div><div><small>Wage / week</small><b>${money(p.wage)}</b></div>
         <div><small>Contract until</small><b class="${c && yl <= 0 ? 'red' : ''}">${c ? contractText(p.contractEnd) : '—'}</b></div>${mine ? `<div><small>Release pay-off</small><b>${money(releaseCost(w, p))}</b></div>` : ''}</div>
         ${mine && yl <= 1 ? `<p class="${yl <= 0 ? 'red' : 'gold'}" style="margin:10px 0 0">${yl <= 0 ? 'His contract expires this summer — renew it or he leaves for free.' : 'Entering the final year next season. You can offer an extension now.'}</p>` : ''}</div>
@@ -346,6 +350,27 @@ export function playerScreen(id: number): string {
 }
 
 // ---------- manager ----------
+const MGR_ATTRS: [keyof Pick<Manager, 'tac' | 'mot' | 'lead' | 'dev'>, string][] = [['tac', 'Tactics'], ['mot', 'Motivation'], ['lead', 'Leadership'], ['dev', 'Development']];
+const tagOf = (t: { label: string; tone: string }) => `<span class="int ${t.tone}">${esc(t.label)}</span>`;
+const devFactorPct = (m: Manager) => Math.round(Math.min(125, Math.max(75, 100 + (m.dev - 60) * 0.7)));
+/** How the manager is getting on at his club: style fit, chemistry (once known), dressing room and his overall effect. */
+function managerFitPanel(w: World, m: Manager): string {
+  const c = m.clubId != null ? w.clubs[m.clubId] : null;
+  const mine = W().clubs[w.userClubId];
+  if (!c) {
+    const f = styleFit(m.style, mine.culture);
+    return `<div class="panel"><h3>At your club</h3><p style="margin:0">${esc(mine.name)} play <b style="text-transform:capitalize">${mine.culture ?? 'balanced'}</b> football. His ${m.style} style ${f > 0 ? '<span class="green">suits the club</span>' : f < 0 ? '<span class="red">clashes with the club</span>' : 'neither suits nor clashes with the club'}.</p>
+      <p class="muted small" style="margin:6px 0 0">Nobody knows how he will get on with the players until he has been in charge for a while: even a highly rated manager can fail.</p></div>`;
+  }
+  const e = managerEffect(w, c), f = styleFit(m.style, c.culture), known = (m.games ?? 0) >= 10;
+  const num = (v: number) => `<b class="${v > 0.05 ? 'green' : v < -0.05 ? 'red' : ''}">${v > 0 ? '+' : ''}${v.toFixed(1)}</b>`;
+  return `<div class="panel"><h3>At ${esc(c.name)}</h3><div class="kv">
+      <div><small>Club philosophy</small><b style="text-transform:capitalize">${c.culture ?? 'balanced'}</b></div><div><small>Style fit</small>${f > 0 ? '<b class="green">Suits the club</b>' : f < 0 ? '<b class="red">Clashes</b>' : '<b>Neutral</b>'}</div>
+      <div><small>How it's going</small>${tagOf(fitLabel(w, m, c))}</div><div><small>Dressing room</small>${tagOf(roomLabel(m.room ?? 60))}</div></div>
+    <p style="margin:10px 0 0">Effect on the team: ${known ? num(e.total) : `${num(e.total - e.chem)} <b>± ?</b>`} <span class="muted small">(tactics ${num(e.tactics)} · style ${num(e.fit)} · chemistry ${known ? num(e.chem) : '<b>?</b>'} · dressing room ${num(e.room)})</span></p>
+    <p class="muted small" style="margin:6px 0 0">Points added to the team's attack, midfield and defence in every match. Wins lift the dressing room, bad runs drain it (less so under a strong leader), and unhappy players drag it down. Lose it and the results follow.</p></div>`;
+}
+
 export function managerScreen(id: number): string {
   const w = W(), m = w.managers[id];
   if (!m) return `<div class="panel">This manager has retired.</div>`;
@@ -358,7 +383,9 @@ export function managerScreen(id: number): string {
       <div class="grow"><h2 style="margin:0 0 6px">${esc(m.name)}</h2><span class="pos">MGR</span> ${flag(m.nat)} <span class="muted">· Age ${m.age} ·</span> ${clubLink(m.clubId)}</div>
       <div class="center"><small class="muted">Rating</small><br>${ovr(m.rating)}</div></div><div class="row" style="margin-top:12px">${actions}</div></div>
     <div class="grid2"><div><div class="panel"><h3>Profile</h3><div class="kv"><div><small>Formation</small><b>${m.formation}</b></div><div><small>Style</small><b style="text-transform:capitalize">${m.style}</b></div><div><small>Wage / week</small><b>${money(m.wage)}</b></div></div>
-      <p class="muted small">The manager picks the lineup, sets the formation and style, and a better rating gives the whole team a boost.</p></div>
+      ${MGR_ATTRS.map(([k, n]) => `<div class="attr"><span>${n}</span>${seg(m[k], 100, 20, attrColor(m[k]))}<b>${m[k]}</b></div>`).join('')}
+      <p class="muted small">Tactics decide most of his effect on results. Motivation lifts the players' morale, leadership keeps the dressing room together through bad runs and softens the blow for players he leaves out, and development speeds up young players' progress (${Math.round((devFactorPct(m)))}% under him).</p></div>
+      ${managerFitPanel(w, m)}
       <div class="panel"><h3>Trophies & awards</h3>${trophiesHtml(m.trophies)}</div></div>
     <div><div class="panel"><h3>Career</h3><div class="scroll"><table><tr><th>Season</th><th>Club</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">Finish</th></tr>
       ${lines.map(l => `<tr><td>${seasonLabel(l.season)}</td><td>${l.clubId != null ? kitName(l.clubId, 16) : '<span class="muted">Unattached</span>'}</td><td class="num">${l.w}</td><td class="num">${l.d}</td><td class="num">${l.l}</td><td class="num">${l.pos ?? '-'}</td></tr>`).join('')}</table></div></div></div></div>`;
@@ -369,8 +396,10 @@ export function marketList(): string {
   const w = W(), f = S.f;
   if (S.marketTab === 'managers') {
     const ms = Object.values(w.managers).filter(m => m.clubId !== w.userClubId && (!f.free || m.clubId == null) && m.name.toLowerCase().includes(f.q.toLowerCase())).sort((a, b) => b.rating - a.rating).slice(0, 70);
-    return `<div class="scroll"><table><tr><th>Name</th><th>Rating</th><th class="num">Age</th><th>Nat</th><th>Formation</th><th>Style</th><th>Club</th><th class="num">Wage</th><th class="num">Compensation</th></tr>
-      ${ms.map(m => `<tr class="click" data-a="manager" data-id="${m.id}"><td><b>${esc(m.name)}</b></td><td>${ovr(m.rating)}</td><td class="num">${m.age}</td><td>${flag(m.nat)}</td><td>${m.formation}</td><td style="text-transform:capitalize">${m.style}</td>
+    const cult = me().culture;
+    return `<p class="muted small" style="margin:0 0 8px">Your club's philosophy is <b style="text-transform:capitalize">${cult ?? 'balanced'}</b>: a manager whose style matches it gets more out of the players, and one whose style clashes with it gets less. TAC tactics · MOT motivation · LEA leadership · DEV player development.</p>
+      <div class="scroll"><table><tr><th>Name</th><th>Rating</th><th class="num">TAC</th><th class="num">MOT</th><th class="num">LEA</th><th class="num">DEV</th><th class="num">Age</th><th>Nat</th><th>Formation</th><th>Style</th><th>Club</th><th class="num">Wage</th><th class="num">Compensation</th></tr>
+      ${ms.map(m => `<tr class="click" data-a="manager" data-id="${m.id}"><td><b>${esc(m.name)}</b></td><td>${ovr(m.rating)}</td><td class="num">${m.tac}</td><td class="num">${m.mot}</td><td class="num">${m.lead}</td><td class="num">${m.dev}</td><td class="num">${m.age}</td><td>${flag(m.nat)}</td><td>${m.formation}</td><td style="text-transform:capitalize">${m.style}${styleFit(m.style, cult) > 0 ? ' <span class="green" title="Suits your club">✔</span>' : styleFit(m.style, cult) < 0 ? ' <span class="red" title="Clashes with your club">✖</span>' : ''}</td>
       <td>${m.clubId == null ? '<span class="green">Free agent</span>' : kitName(m.clubId, 16)}</td><td class="num">${money(m.wage)}</td><td class="num">${m.clubId == null ? '-' : money(managerCompensation(m))}</td></tr>`).join('')}</table></div>`;
   }
   const budget = me().budget;
@@ -403,6 +432,22 @@ export function marketScreen(): string {
 }
 
 // ---------- settings ----------
+/** Body text style, kept per browser (it's a display preference, not part of the career). */
+export const textFont = (): 'pixel' | 'clear' => { try { return localStorage.getItem('pp-text') === 'clear' ? 'clear' : 'pixel'; } catch { return 'pixel'; } };
+export function applyTextFont(v?: 'pixel' | 'clear') {
+  if (v) { try { localStorage.setItem('pp-text', v); } catch { /* storage unavailable */ } }
+  document.documentElement.classList.toggle('clear-text', (v ?? textFont()) === 'clear');
+}
+/** Bids other clubs have made for the user's players without being asked. */
+function bidsPanel(w: World): string {
+  const bids = (w.bids ?? []).filter(b => w.players[b.pid]?.clubId === w.userClubId);
+  if (!bids.length) return '';
+  return `<div class="panel"><h3>Bids for your players</h3>${bids.map(b => { const p = w.players[b.pid], cl = w.clubs[b.clubId];
+    return `<div class="row" style="padding:4px 0;flex-wrap:nowrap">${jersey(cl, 20)}<span class="grow"><b>${esc(cl.name)}</b> bid <b class="gold">${money(b.fee)}</b> for ${posTag(p.pos)} <a href="#" data-a="player" data-id="${p.id}">${esc(p.name)}</a> ${ovr(p.ovr)}</span>
+      <span class="muted small">until ${shortDate(w.season, b.until - w.season * 400)}</span><button class="btn small gold" data-a="seek" data-id="${p.id}">Respond</button></div>`; }).join('')}
+    <p class="muted small" style="margin:6px 0 0">Accept, ask for more or turn them down. A bid you ignore lapses after a week. The board lets you reinvest ${REINVEST * 100}% of any fee.</p></div>`;
+}
+
 export function settingsScreen(): string {
   const s = W().settings;
   return `<div class="panel"><h3>Match settings</h3><div class="row">
@@ -410,7 +455,11 @@ export function settingsScreen(): string {
       <label>Difficulty <select data-c="diff">${['easy', 'normal', 'hard'].map(d => `<option ${d === s.difficulty ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
       <label><input type="checkbox" data-c="assist" ${s.assist ? 'checked' : ''}> Assisted passing</label>
       <label><input type="checkbox" data-c="sound" ${s.sound ? 'checked' : ''}> Sound</label></div>
-      <p class="muted small" style="margin:10px 0 0">Assisted passing aims your passes at the team-mate you're facing and leads him into space; turn it off for fully manual aim. Your passer's Passing attribute and the pressure on him still decide how accurate the pass is.</p></div>
+      <p class="muted small" style="margin:10px 0 0">Assisted passing aims your passes at the team-mate you're facing and leads him into space; turn it off for fully manual aim. Your passer's Passing attribute and the pressure on him still decide how accurate the pass is.</p>
+      <p class="muted small" style="margin:6px 0 0">Difficulty sets how sharp the opponents are in matches you play. The gap in quality between the two teams also counts: a much stronger side is quicker, more accurate and harder to get past.</p></div>
+    <div class="panel"><h3>Display</h3><div class="row">
+      <label>Text <select data-c="textfont"><option value="pixel" ${textFont() === 'pixel' ? 'selected' : ''}>Pixel</option><option value="clear" ${textFont() === 'clear' ? 'selected' : ''}>Clear (no pixel font)</option></select></label></div>
+      <p class="muted small" style="margin:10px 0 0">Headings keep the pixel look either way. This setting is saved in this browser.</p></div>
     <div class="panel"><h3>Match controls</h3>
       <div class="scroll"><table><tr><th>Action</th><th>Keyboard</th><th>Gamepad</th></tr>
         <tr><td>Move</td><td><kbd>WASD</kbd> / <kbd>Arrows</kbd></td><td>Left stick / D-pad</td></tr>

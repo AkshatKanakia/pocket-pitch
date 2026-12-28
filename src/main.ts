@@ -2,7 +2,7 @@ import './style.css';
 import leagueData from './data/leagues.json';
 import {
   COUNTRIES, COUNTRY_NAME, FORMATIONS, Rng, SEASON_LENGTH, autoLineup, availableSquad, calcOvr, clubLevel, countryLeagues, dateOf, expectText,
-  fitnessOf, fmtDate, getLineup, isAvailable, managerOf, money, ordinal, rng, seasonLabel, squadOf, teamStrength, windowOpen,
+  fitnessOf, fmtDate, getLineup, isAvailable, managerOf, money, ordinal, rng, seasonLabel, shortDate, squadOf, teamStrength, windowOpen,
 } from './game/core';
 import { ARCHETYPES, makeAttrs, makeName, migrateWorld, newWorld } from './game/generate';
 import { deleteSave, detectBackend, exportWorld, listSlots, loadWorld, readSaveFile, saveWorld } from './game/save';
@@ -10,14 +10,14 @@ import { compById, decider } from './game/comps';
 import { finalizeMatch, migrateSeason, nextUserFixture, simDay, simulateScore, startSeason, userFixtureToday } from './game/season';
 import { simPens } from './game/sim';
 import {
-  REINVEST, acceptManagerOffer, acceptOffer, addNews, bidFee, counterOffer, hireManager, maxYears, offerWage, releaseCost, releaseManager, releasePlayer,
+  REINVEST, acceptManagerOffer, acceptOffer, addNews, bidFee, bidsFor, block, removeBid, counterOffer, hireManager, maxYears, offerWage, releaseCost, releaseManager, releasePlayer,
   managerPayoff, seekManagerOffers, seekOffers, startTalks, wageBill, wageDemand, wageRoom, type Offer, type Result,
 } from './game/transfers';
 import type { Club, Difficulty, Fixture, GoalEvent, Pos, World } from './game/types';
 import { launchMatch, type MatchPlayer, type MatchResult, type MatchStats, type MatchTeam } from './match/MatchScene';
 import { S, W, compTag, me, prepNext, roundLabel } from './ui/ctx';
 import { esc, icon, jersey, stars } from './ui/kit';
-import { clubScreen, homeScreen, lineupScreen, managerScreen, marketList, marketScreen, playerScreen, settingsScreen, trophiesHtml } from './ui/screens';
+import { applyTextFont, clubScreen, homeScreen, lineupScreen, managerScreen, marketList, marketScreen, playerScreen, settingsScreen, trophiesHtml } from './ui/screens';
 import { compsScreen, fixturesScreen, leagueScreen, watchScreen } from './ui/world';
 
 const $app = document.getElementById('app')!;
@@ -66,7 +66,7 @@ const TITLE_KITS = (() => {
 function titleScreen(): string {
   const metas = S.metas;
   return `<div class="title"><div class="logo">POCKET<br><span>PITCH</span></div>
-    <div class="logo-sub">RUN A CLUB · PICK THE TEAM · PLAY THE MATCH</div><div class="ver">v2.0</div>
+    <div class="logo-sub">RUN A CLUB · PICK THE TEAM · PLAY THE MATCH</div><div class="ver">v2.1</div>
     <div class="kits">${TITLE_KITS.map(k => jersey(k, 44)).join('')}</div>
     <div class="slots">${metas.map((m, i) => `<div class="panel slot">
       <div class="grow"><h3 style="margin:0 0 4px">Save ${i + 1}</h3><span class="muted">${m ? `${esc(m.club)} · ${m.date}` : 'Empty slot'}</span></div>
@@ -193,7 +193,8 @@ function showReview() {
     ${h.board ? `<h3 style="margin-top:14px">Board review</h3>
       <p style="margin:4px 0">Target: <b>${ordinal(h.board.expect)}</b> · Finished: <b>${ordinal(h.board.pos)}</b> — ${esc(h.board.verdict)}</p>
       <div class="kv"><div><small>Transfer budget</small><b class="gold">${money(h.board.budget)}</b></div><div><small>Last season</small><b>${money(h.board.oldBudget)} left</b></div>
-      <div><small>Wage budget</small><b>${money(h.board.wageBudget)}/wk</b></div><div><small>Change</small><b class="${h.board.wageBudget >= h.board.oldWageBudget ? 'green' : 'red'}">${h.board.wageBudget >= h.board.oldWageBudget ? '+' : ''}${money(h.board.wageBudget - h.board.oldWageBudget)}/wk</b></div></div>` : ''}
+      <div><small>Wage budget</small><b>${money(h.board.wageBudget)}/wk</b></div><div><small>Change</small><b class="${h.board.wageBudget >= h.board.oldWageBudget ? 'green' : 'red'}">${h.board.wageBudget >= h.board.oldWageBudget ? '+' : ''}${money(h.board.wageBudget - h.board.oldWageBudget)}/wk</b></div></div>
+      ${h.board.carry != null && h.board.oldBudget > 0 ? `<p class="muted small" style="margin:8px 0 0">Of the ${money(h.board.oldBudget)} you had left, <b class="gold">${money(h.board.carry)}</b> stays in your transfer budget${h.board.fromSavings ? ` and <b class="green">${money(h.board.fromSavings)}/wk</b> is added to your wage budget` : ''}. The board keeps ${money(h.board.kept ?? 0)} for running costs, the stadium, fees and profit.</p>` : ''}` : ''}
     <h3 style="margin-top:14px">${esc(w.leagues[mine.leagueId].name)} awards</h3>${mine.awards.map(a => `<div style="padding:3px 0">${icon('medal', 12)} ${esc(a.title)}: <b>${esc(a.name)}</b> <span class="muted">${esc(a.club)} · ${esc(a.detail)}</span></div>`).join('')}
     <div class="grid2" style="grid-template-columns:1fr 1fr;margin-top:6px"><div><h3 style="margin-top:10px">Champions</h3>${champs.map(l => `<div class="row small" style="padding:2px 0;flex-wrap:nowrap">${jersey(w.clubs[l.champion], 16)} <b>${esc(w.clubs[l.champion].name)}</b> <span class="muted">${esc(w.leagues[l.leagueId].name)}</span></div>`).join('')}</div>
     <div><h3 style="margin-top:10px">Cup winners</h3>${(h.cups ?? []).map(c => `<div class="row small" style="padding:2px 0;flex-wrap:nowrap">${jersey(w.clubs[c.winner], 16)} <b>${esc(w.clubs[c.winner].name)}</b> <span class="muted">${esc(c.name)}</span></div>`).join('') || '<span class="muted">—</span>'}</div></div>
@@ -218,14 +219,25 @@ function jobModal() {
 const offerKey = (kind: 'p' | 'm', id: number) => `${kind}:${id}:${W().season}:${Math.floor(W().day / 7)}`;
 function offersFor(kind: 'p' | 'm', id: number): Offer[] {
   const w = W(), key = offerKey(kind, id);
-  return (S.offers[key] ??= kind === 'p' ? seekOffers(w, w.players[id]) : seekManagerOffers(w, w.managers[id]));
+  if (kind === 'm') return (S.offers[key] ??= seekManagerOffers(w, w.managers[id]));
+  // clubs that have already bid come first; the rest are the clubs he finds this week
+  const bids = bidsFor(w, id);
+  const found = (S.offers[key] ??= seekOffers(w, w.players[id])).filter(o => !bids.some(b => b.clubId === o.clubId));
+  return [...bids, ...found];
+}
+/** Takes an offer off the list, whether it came as a bid or from looking for offers. */
+function dropOffer(id: number, o: Offer) {
+  removeBid(W(), id, o.clubId);
+  const cached = S.offers[offerKey('p', id)]; const i = cached?.indexOf(o) ?? -1;
+  if (cached && i >= 0) cached.splice(i, 1);
 }
 function offersModal(kind: 'p' | 'm', id: number) {
   const w = W(), offers = offersFor(kind, id);
   const title = kind === 'p' ? `Offers for ${w.players[id].name} (value ${money(w.players[id].value)})` : `Offers for ${w.managers[id].name}`;
   modal(`<h3>${esc(title)}</h3>${offers.length ? offers.map((o, i) => `<div class="row" style="padding:6px 0">${jersey(w.clubs[o.clubId], 26)} <b class="grow">${esc(w.clubs[o.clubId].name)}</b><span class="gold">${money(o.fee)}</span>
       ${kind === 'p' && !o.countered ? `<input id="ctr${i}" type="number" step="100000" value="${Math.round(o.fee * 1.15 / 100_000) * 100_000}" style="width:130px"><button class="btn small" data-a="counter" data-id="${id}" data-i="${i}">Ask for more</button>` : ''}
-      <button class="btn small primary" data-a="accept" data-k="${kind}" data-id="${id}" data-i="${i}">Accept</button></div>`).join('')
+      <button class="btn small primary" data-a="accept" data-k="${kind}" data-id="${id}" data-i="${i}">Accept</button>${'until' in o ? `<button class="btn small danger" data-a="rejectbid" data-id="${id}" data-i="${i}">Reject</button>` : ''}</div>
+      ${'until' in o ? `<div class="muted small" style="margin:-4px 0 4px 34px">Bid made without being asked · open until ${shortDate(w.season, (o as { until: number }).until - w.season * 400)}</div>` : ''}`).join('')
     : '<p class="muted">No clubs are interested right now. Try again next week, or release them.</p>'}
     ${offers.length && kind === 'p' ? `<p class="muted small">Ask for more and the club may raise its bid once — push too hard and they walk away. The board lets you reinvest ${REINVEST * 100}% of any fee.</p>` : ''}
     ${offers.length && kind === 'p' && !windowOpen(w.day) ? '<p class="red">The transfer window is closed — offers can only be accepted while it is open.</p>' : ''}
@@ -425,7 +437,7 @@ const A: Record<string, (d: D) => void | Promise<void>> = {
     const res = counterOffer(w, p, o, ask), name = w.clubs[o.clubId].name;
     if (res.res === 'accept') { o.fee = res.fee; o.countered = true; toast(`${name} agree to ${money(res.fee)}. Click Accept to complete the sale.`); }
     else if (res.res === 'counter') { o.fee = res.fee; o.countered = true; toast(`${name} raise their bid to ${money(res.fee)} — their final offer.`); }
-    else { list.splice(i, 1); save(); toast(`${name} think you're asking too much and have withdrawn their offer.`, true); }
+    else { dropOffer(p.id, o); save(); toast(`${name} think you're asking too much and have withdrawn their offer.`, true); }
     offersModal('p', p.id);
   },
   accept: d => {
@@ -435,6 +447,14 @@ const A: Record<string, (d: D) => void | Promise<void>> = {
     if (kind === 'p') r = acceptOffer(w, w.players[+d.id!], o);
     else r = acceptManagerOffer(w, w.managers[+d.id!], o);
     closeModal(); if (r.ok) { save(); S.stack = []; S.clubTab = 'squad'; go('squad', undefined, false); } report(r);
+  },
+  rejectbid: d => {
+    const w = W(), o = offersFor('p', +d.id!)[+d.i!];
+    if (!o) return;
+    block(w, `sell:${d.id}:${o.clubId}`, 21);
+    dropOffer(+d.id!, o); save();
+    toast(`You turn down ${w.clubs[o.clubId].name}'s bid.`);
+    offersModal('p', +d.id!); render();
   },
   release: d => {
     const p = W().players[+d.id!], cost = releaseCost(W(), p);
@@ -469,6 +489,7 @@ function onInput(e: Event) {
   if (c === 'diff') { w.settings.difficulty = el.value as Difficulty; return save(); }
   if (c === 'assist') { w.settings.assist = (el as HTMLInputElement).checked; return save(); }
   if (c === 'sound') { w.settings.sound = (el as HTMLInputElement).checked; return save(); }
+  if (c === 'textfont') { applyTextFont(el.value === 'clear' ? 'clear' : 'pixel'); return render(); }
   if (c === 'q') S.f.q = el.value;
   if (c === 'pos') S.f.pos = el.value;
   if (c === 'sort') S.f.sort = el.value;
@@ -493,4 +514,5 @@ document.addEventListener('change', async e => {
   el.value = '';
 });
 render();
+applyTextFont();
 void refreshSlots();

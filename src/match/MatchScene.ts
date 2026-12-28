@@ -64,6 +64,17 @@ const DIFF: Record<Difficulty, { spd: number; err: number; tk: number; win: numb
   hard: { spd: 1.0, err: 0.9, tk: 1.05, win: 0.04, gk: 0.06 },
 };
 const NEUTRAL = { spd: 1, err: 1, tk: 1, win: 0, gk: 0 };
+type Mod = typeof NEUTRAL;
+/** Average rating of a team's starting eleven. */
+const teamOvr = (t: MatchTeam) => { const xs = t.players.slice(0, 11).map(p => p.ovr); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 70; };
+/**
+ * How the AI plays against a human team: the difficulty setting, adjusted by the gap in quality between the two
+ * elevens, so a much better side is quicker, sharper and harder to get past, and a much weaker one is easier to beat.
+ */
+export function aiModifier(diff: Difficulty, aiOvr: number, humanOvr: number): Mod {
+  const d = DIFF[diff], g = clamp(aiOvr - humanOvr, -12, 12);
+  return { spd: d.spd * (1 + g * 0.004), err: d.err * clamp(1 - g * 0.03, 0.6, 1.4), tk: d.tk * clamp(1 + g * 0.035, 0.6, 1.45), win: d.win + g * 0.006, gk: d.gk + g * 0.004 };
+}
 
 function physics(b: Ball, dt: number) {
   if (b.z > 0 || b.vz > 0) {
@@ -215,6 +226,8 @@ export class MatchScene extends Phaser.Scene {
   private aimT = 0;
   private padPrev: boolean[] = [];
   private padNow: boolean[] = [];
+  /** The AI's modifiers against a human team (difficulty plus the quality gap). */
+  private aiMod: Mod = NEUTRAL;
 
   constructor(private setup: MatchSetup, private root: HTMLElement) { super('match'); }
 
@@ -231,6 +244,8 @@ export class MatchScene extends Phaser.Scene {
     home.gkKit = gkOpts.find(c => cdist(c, home.kit) > 150 && cdist(c, away.kit) > 150) ?? gkOpts[0];
     away.gkKit = gkOpts.find(c => c !== home.gkKit && cdist(c, home.kit) > 150 && cdist(c, away.kit) > 150) ?? gkOpts[1];
     this.teams = [home, away];
+    const human = this.teams.find(t => t.human), cpu = this.teams.find(t => !t.human);
+    if (human && cpu) this.aiMod = aiModifier(this.setup.difficulty, teamOvr(cpu.info), teamOvr(human.info));
     for (const tm of this.teams) {
       const slots = FORMATIONS[tm.info.formation] ?? FORMATIONS['4-4-2'];
       tm.info.players.slice(0, 11).forEach((info, i) => {
@@ -453,7 +468,7 @@ export class MatchScene extends Phaser.Scene {
   private ownGoalX(tm: T) { return tm.side === 1 ? 0 : L; }
   private opp(tm: T) { return this.teams[tm.idx === 0 ? 1 : 0]; }
   private homePos(p: P) { const s = p.team.side === 1; return { x: (s ? p.ax : 1 - p.ax) * L, y: (s ? p.ay : 1 - p.ay) * W }; }
-  private ai(tm: T) { return !tm.human && this.opp(tm).human ? DIFF[this.setup.difficulty] : NEUTRAL; }
+  private ai(tm: T) { return !tm.human && this.opp(tm).human ? this.aiMod : NEUTRAL; }
   /** Pace drives top speed; dribbling decides how much speed you keep with the ball. */
   private maxSpeed(p: P) {
     let s = (4.0 + p.a.pac * 0.05) * this.ai(p.team).spd * (0.82 + 0.18 * p.energy);
@@ -1554,7 +1569,7 @@ export class MatchScene extends Phaser.Scene {
         this.gain(k); return;
       }
       const facingHuman = !tm.human && this.opp(tm).human;
-      const pSave = clamp(0.45 + k.a.gk / 100 * 0.6 - (sp - 18) * 0.012 - (d / reach) * 0.15 + (facingHuman ? DIFF[this.setup.difficulty].gk : 0), 0.08, 0.95) * (b.pen ? 0.62 : 1);
+      const pSave = clamp(0.45 + k.a.gk / 100 * 0.6 - (sp - 18) * 0.012 - (d / reach) * 0.15 + (facingHuman ? this.aiMod.gk : 0), 0.08, 0.95) * (b.pen ? 0.62 : 1);
       if (rng.chance(pSave)) {
         const sh = this.lastShooter;
         if (sh && sh.team !== tm) { this.stats.onTarget[sh.team.idx]++; sh.st.onTarget++; }

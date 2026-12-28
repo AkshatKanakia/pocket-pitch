@@ -14,8 +14,9 @@ const poss = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 function bonuses(p: Player, slot: Pos, ctx: Ctx | null) {
   const b = {
     form: (formOf(p) - 6.6) * 2.5,
-    // tired players get rested: below 85% fitness each point costs more and more
-    rest: -Math.pow(Math.max(0, 85 - fitnessOf(p)), 1.3) * 0.35,
+    // tired players get rested: below 82% fitness each point costs more and more, so a clearly better player still
+    // plays when slightly tired, while two players of similar quality share the games
+    rest: -Math.pow(Math.max(0, 82 - fitnessOf(p)), 1.35) * 0.3,
     mood: (moraleOf(p) - 65) * 0.03,
     pace: 0, strength: 0, cover: 0, threat: 0, style: 0, rotate: 0,
   };

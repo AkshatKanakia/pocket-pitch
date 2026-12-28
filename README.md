@@ -20,17 +20,20 @@ Inspired by the arcade sports-management genre (games like Hoop Land), reimagine
 - 266 clubs in 13 professional leagues across five countries, plus non-league football below them, with promotion and relegation (including play-offs) under each country's own rules.
 - National cups, a league cup and super cups, and three European competitions with a 36-team league phase, two-legged knockout ties and country coefficients.
 - Club records, all-time top-10 lists, a trophy cabinet, your club's alumni, and a watchlist to follow any player's career.
-- A coach who scouts every opponent and picks the team on form, matchups and his own style, rotates for cup ties, and explains why.
+- A coach who scouts every opponent and picks the team on form, matchups and his own style, rotates for cup ties, and explains why. First choices play most games; close rivals share them.
+- Managers with four attributes (tactics, motivation, leadership, player development), a style that can suit or clash with each club's philosophy, hidden chemistry and a dressing room that can turn. Highly rated managers can still fail, and AI boards sack managers mid-season.
 - Form, fatigue, morale, injuries, suspensions and substitutes, so squad depth matters over a season.
 - Transfer market with two-stage negotiation (fee with the club, wages and contract length with the player) and a player-interest system.
-- Board-set budgets that depend on results, contracts, release pay-offs and wage budgets.
-- XP-based player progression, ageing, retirement and academy graduates.
+- Board-set budgets that depend on results; half of any money left over carries into next season and part of it raises the wage budget. Contracts, release pay-offs and wage budgets.
+- A market where the world's best players always find a club, and free agents who ask too much lower their demands until someone signs them. Bigger clubs bid for your stars without being asked.
+- XP-based player progression (good young players gain about 5–7 OVR a season), ageing, retirement and academy graduates.
 - League tables, stat leaders, fixtures, end-of-season awards, trophy cabinets and career histories for every player and manager.
 
 ## Version history
 
 | Version | Focus |
 |---|---|
+| **v2.1** | Balance update: slower youth development, team quality counts in played matches, manager attributes and failures, first choices play more, money carries over, top players and free agents always find clubs, a sharper text font |
 | **v2.0** | Pixel-art redesign; football pyramid with promotion/relegation and play-offs; domestic and European cups; club records, alumni and watchlist; reworked match with assisted passing, through balls, offside, keeper dives, extra time, shootouts, replays, sound and controller support |
 | **v1.3** | Fatigue and match fitness, player morale, live substitutions in played matches |
 | **v1.2** | Saves to disk and save export/import; a coach who adapts to each opponent; form, injuries, suspensions and substitutes |

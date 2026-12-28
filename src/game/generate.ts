@@ -3,6 +3,7 @@ import nonLeagueData from '../data/nonleague.json';
 import europeData from '../data/europe.json';
 import { NAMES, NAME_ALIAS } from '../data/names';
 import { Rng, FORMATION_NAMES, baseBudget, calcOvr, calcValue, calcWage, clamp, clubLevel, dirtySquads, setExpectations, squadOf } from './core';
+import { joinClub, rollAttributes, rollCulture } from './managers';
 import type { Attrs, Club, League, LeagueKind, Manager, Player, Pos, Style, World } from './types';
 
 interface ClubData { name: string; short: string; colors: string[]; rep: number; appeal: number }
@@ -109,9 +110,11 @@ export function makeManager(w: World, r: Rng, nat: string, rating: number, clubI
   const id = w.nextId++;
   const m: Manager = {
     id, name: makeName(r, nat), nat, age: r.int(38, 66), rating, formation: r.pick(FORMATION_NAMES), style: r.pick(STYLES),
+    tac: rating, mot: rating, lead: rating, dev: rating,
     clubId, wage: Math.max(5000, Math.round(Math.pow(rating - 45, 2) * 55 / 1000) * 1000),
     cur: { season: w.season, clubId, w: 0, d: 0, l: 0 }, history: [], trophies: [],
   };
+  rollAttributes(m, r);
   w.managers[id] = m;
   return m;
 }
@@ -160,6 +163,7 @@ function addClub(w: World, r: Rng, league: League, cd: ClubData, squadless: bool
     ledger: {}, records: {}, past: [],
   };
   if (squadless) club.squadless = true;
+  club.culture = rollCulture(club);
   w.clubs.push(club); league.clubIds.push(id);
   return club;
 }
@@ -186,6 +190,7 @@ export function buildSquad(w: World, r: Rng, club: Club, template: Pos[] = SQUAD
   const mgr = free.length && r.chance(0.5) ? r.pick(free) : makeManager(w, r, pickNat(r, nat, club.rep), 38 + club.rep * 0.5 + r.gauss() * 4, null);
   mgr.clubId = club.id; mgr.cur = { season: w.season, clubId: club.id, w: 0, d: 0, l: 0 };
   club.managerId = mgr.id;
+  joinClub(w, mgr, club);
   club.squadless = false;
   club.lineup = null;
   club.wageBudget = Math.round((squad.reduce((s, p) => s + p.wage, 0) + mgr.wage) * wageHeadroom(club.rep) / 1000) * 1000;
@@ -237,7 +242,7 @@ function addMissingClubs(w: World, r: Rng) {
 export function newWorld(seed: number, startYear = 2026): World {
   const r = new Rng(seed);
   const w: World = {
-    version: 5, seed, season: startYear, day: 0, userClubId: -1, players: {}, managers: {}, clubs: [], leagues: [],
+    version: 6, seed, season: startYear, day: 0, userClubId: -1, players: {}, managers: {}, clubs: [], leagues: [],
     fixtures: [], history: [], news: [], nextId: 1, settings: { halfMinutes: 3, difficulty: 'normal', sound: true, assist: true }, pendingReview: null, talks: {},
     comps: [], holders: {}, coef: {}, euro: null, watch: [], nextTie: 1,
   };
@@ -263,6 +268,8 @@ export function migrateWorld(w: World): World {
     w.version = 4;
   }
   if (w.version < 5) migrateToV5(w);
+  if (w.version < 6) migrateToV6(w);
+  removeDuplicateSeasons(w);
   dirtySquads();
   return w;
 }
@@ -294,6 +301,55 @@ function migrateToV5(w: World) {
   setExpectations(w);
   w.rebuild = true;
   w.version = 5;
+}
+
+/**
+ * Before v2.1, a player whose contract ran out at the end of a season had that season archived twice (and its games
+ * counted twice in his club's records). Removes the copies; safe to run on every load.
+ */
+function removeDuplicateSeasons(w: World) {
+  for (const p of Object.values(w.players)) {
+    const h = p.history;
+    for (let i = h.length - 1; i > 0; i--) {
+      const a = h[i - 1], b = h[i];
+      if (a.season !== b.season || a.clubId !== b.clubId || a.apps !== b.apps || a.goals !== b.goals || a.ratingSum !== b.ratingSum) continue;
+      h.splice(i, 1); // keep the first copy: like every other season line, it has his rating at the end of that season
+      const l = b.clubId != null ? w.clubs[b.clubId]?.ledger?.[p.id] : undefined;
+      if (l) {
+        l.apps = Math.max(0, l.apps - b.apps - (b.capps ?? 0)); l.goals = Math.max(0, l.goals - b.goals - (b.cgoals ?? 0));
+        l.assists = Math.max(0, l.assists - b.assists - (b.cassists ?? 0)); l.cs = Math.max(0, l.cs - b.cs);
+      }
+    }
+  }
+}
+
+/** v2.1: manager attributes, club philosophies and the dressing room. */
+function migrateToV6(w: World) {
+  for (const c of w.clubs) c.culture = c.culture ?? rollCulture(c);
+  // new valuations at the top end of the market; free agents ask for wages in line with them
+  for (const p of Object.values(w.players)) {
+    p.value = calcValue(p);
+    if (p.clubId == null) p.wage = Math.min(p.wage, Math.max(1000, Math.round(calcWage(p.value) / 500) * 500));
+  }
+  for (const m of Object.values(w.managers)) {
+    if (m.tac == null) rollAttributes(m, new Rng(m.id * 4099 + 17));
+    const club = m.clubId != null ? w.clubs[m.clubId] : null;
+    if (club && club.managerId === m.id && m.room == null) {
+      joinClub(w, m, club);
+      // he has been in the job a while: the room reflects how this season has gone, and everyone knows how he fits
+      // his record at this club (this season and the last two) shows how well he fits there and sets the room's mood
+      const lines = [m.cur, ...m.history.slice(-2)].filter(l => l.clubId === club.id);
+      const wins = lines.reduce((a, l) => a + l.w, 0), draws = lines.reduce((a, l) => a + l.d, 0), losses = lines.reduce((a, l) => a + l.l, 0);
+      const played = wins + draws + losses;
+      m.games = Math.max(10, played);
+      if (played >= 10) {
+        const ppg = (wins * 3 + draws) / played;
+        m.chem = clamp(Math.round((m.chem! * 0.4 + (ppg - 1.4) * 1.6) * 10) / 10, -2.5, 2.5);
+        m.room = clamp(Math.round(m.room! + (wins - losses) / played * 15), 25, 85);
+      }
+    }
+  }
+  w.version = 6;
 }
 
 /** Adds a season (or part of one) to a player's all-time record at a club. */

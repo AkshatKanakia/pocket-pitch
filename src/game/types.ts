@@ -39,9 +39,27 @@ export interface Player {
 
 export interface ManagerLine { season: number; clubId: number | null; w: number; d: number; l: number; pos?: number }
 export interface Manager {
-  id: number; name: string; nat: string; age: number; rating: number;
+  id: number; name: string; nat: string; age: number;
+  /** Overall rating: a weighted mix of the four attributes below. */
+  rating: number;
+  /** Tactics: game plans and in-match decisions (the biggest effect on results). */
+  tac: number;
+  /** Motivation: lifts the players' morale and keeps it up. */
+  mot: number;
+  /** Leadership / man-management: keeps the dressing room together, softens the blow when players are left out. */
+  lead: number;
+  /** Player development: how quickly young players improve under him. */
+  dev: number;
   formation: string; style: Style; clubId: number | null; wage: number;
   cur: ManagerLine; history: ManagerLine[]; trophies: Trophy[];
+  /** How well he and the current club suit each other, beyond style (hidden, -2.5 to 2.5). Rolled when he joins. */
+  chem?: number;
+  /** Dressing room at the current club, 0-100: rises with wins and leadership, collapses with bad runs. */
+  room?: number;
+  /** Matches in charge of the current club (the board and the players only know what they have after a while). */
+  games?: number;
+  /** the club that last sacked him: its board won't take him back */
+  sackedBy?: number;
 }
 
 export interface Lineup { formation: string; starters: number[]; bench: number[] }
@@ -69,6 +87,8 @@ export interface Club {
   /** User club only: the user changed the lineup for the next match. */
   userEdited: boolean;
   plan: CoachPlan | null;
+  /** The club's footballing philosophy: managers whose style matches it get more out of the players. */
+  culture?: Style;
   /** Non-league cup sides exist only as a name and a rating: no players, no manager. */
   squadless?: boolean;
   /** All-time player records at the club (since the career started). */
@@ -141,7 +161,11 @@ export interface LeagueHistory {
   awards: Award[]; tots: { playerId: number; name: string; pos: Pos; club: string; rating: number }[];
   promoted?: number[]; relegated?: number[];
 }
-export interface BoardReview { expect: number; pos: number; oldBudget: number; budget: number; oldWageBudget: number; wageBudget: number; verdict: string; note?: string }
+export interface BoardReview {
+  expect: number; pos: number; oldBudget: number; budget: number; oldWageBudget: number; wageBudget: number; verdict: string; note?: string;
+  /** v2.1: what happened to the money left over (kept in the transfer budget, added to wages, taken by the board). */
+  carry?: number; fromSavings?: number; kept?: number;
+}
 export interface SeasonHistory {
   season: number; leagues: LeagueHistory[]; userPos: number; userClubId: number; board?: BoardReview;
   cups?: CompResult[];
@@ -162,6 +186,8 @@ export interface World {
   pendingReview: number | null;
   /** Negotiation cool-downs: key -> absolute day until which talks are blocked. */
   talks: Record<string, number>;
+  /** v2.1: bids AI clubs have made for the user's players without being asked; each stays open for a week. */
+  bids?: { pid: number; clubId: number; fee: number; until: number; countered?: boolean }[];
   /** This season's cups, European competitions and play-offs. */
   comps: Comp[];
   /** Winners of last season's competitions (comp id -> club), for super cups and European places. */
